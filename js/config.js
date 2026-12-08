@@ -9,6 +9,7 @@
 window.TORMAT_CONFIG = {
   supabaseUrl: 'https://gtjpbozffrbwqrhfeisv.supabase.co',        // z. B. 'https://abcdefghijkl.supabase.co'
   supabaseAnonKey: 'sb_publishable_HdLsZItWdQnYwnqrFmh95w_JEJJvwZp',    // der lange anon/publishable Key
+  workerUrl: 'https://tormat-claude.letzbug.workers.dev',
 
   company: 'The Jukebox Cave',
   signature: 'Frank',
