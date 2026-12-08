@@ -5,7 +5,8 @@
 (function () {
   'use strict';
   const CFG = window.TORMAT_CONFIG || {};
-  const TABLES = ['customers', 'purchases', 'machines', 'jobs', 'docs', 'wiki', 'sources', 'photos'];
+  const TABLES = ['customers', 'purchases', 'machines', 'jobs', 'docs', 'wiki', 'sources', 'photos', 'case_messages'];
+  const OPTIONAL = new Set(['case_messages']); // kommt mit Stufe 2, darf noch fehlen
   const K = { cache: 'tormat.cache.v1', out: 'tormat.outbox.v1', user: 'tormat.user.v1' };
   const empty = () => Object.fromEntries(TABLES.map(t => [t, []]));
   const ls = {
@@ -22,7 +23,7 @@
   };
   const isNet = e => !navigator.onLine || /fetch|network|load failed|timeout|aborted/i.test(String(e && (e.message || e)));
 
-  const T = { mode: 'demo', user: null, data: empty(), outbox: [], state: 'idle', error: '', lastSync: null, fixCode: null, uuid, TABLES };
+  const T = { mode: 'demo', user: null, data: empty(), outbox: [], state: 'idle', error: '', lastSync: null, fixCode: null, uuid, TABLES, missing: new Set() };
   const subs = new Set();
   T.on = f => subs.add(f);
   const emit = () => subs.forEach(f => { try { f(); } catch (e) { console.error(e); } });
@@ -40,9 +41,10 @@
       const js = d.jobs.filter(j => j.machine_id === id).map(j => j.id);
       d.jobs = d.jobs.filter(j => j.machine_id !== id);
       d.photos = d.photos.filter(p => p.machine_id !== id);
-      js.forEach(jid => d.photos.forEach(p => { if (p.job_id === jid) p.job_id = null; }));
+      js.forEach(jid => cascade(d, 'jobs', jid));
     } else if (table === 'jobs') {
       d.photos.forEach(p => { if (p.job_id === id) p.job_id = null; });
+      d.case_messages = d.case_messages.filter(m => m.job_id !== id);
     }
   }
   function apply(d, op) {
@@ -128,7 +130,7 @@
     let out = [];
     for (let from = 0; ; from += 1000) {
       const { data, error } = await sb.from(t).select('*').range(from, from + 999);
-      if (error) throw error;
+      if (error) { if (OPTIONAL.has(t) && !isNet(error)) { T.missing.add(t); return []; } throw error; }
       out = out.concat(data || []);
       if (!data || data.length < 1000) break;
     }
@@ -206,6 +208,11 @@
     emit();
   };
   T.email = () => (T.user && T.user.email) || '';
+  T.token = async () => {
+    if (T.mode !== 'live' || !sb) return '';
+    const { data } = await sb.auth.getSession();
+    return (data && data.session && data.session.access_token) || '';
+  };
 
   // Dateien: Manuals, Fotos. Brauchen Netz.
   T.upload = async (kind, file, name) => {

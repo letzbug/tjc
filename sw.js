@@ -2,7 +2,7 @@
 // Hält die App-Dateien und Bibliotheken auf dem Gerät, damit TORMAT auch ohne Empfang startet.
 // Kundendaten werden hier NICHT gespeichert (die liegen in Supabase und im lokalen Zwischenspeicher der App).
 // Bei jeder neuen Version VERSION hochzählen.
-const VERSION = 'tormat-v1';
+const VERSION = 'tormat-v2';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/store.js', 'js/demo.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-180.png'];
 const LIBS = /^(cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)$/;
 

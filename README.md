@@ -1,6 +1,6 @@
 # TORMAT · The Jukebox Cave
 
-Werkstatt-App für Kunden, Jukeboxen, Einsätze, Wissen und Messe-Kontakte. Das ist **Stufe 1**: alles, was ohne KI funktioniert. Die Datenbank ist schon für Stufe 2 vorbereitet (Fälle mit Fotos, Recherche, Meta-Brille).
+Werkstatt-App für Kunden, Jukeboxen, Einsätze, Wissen und Messe-Kontakte. **Stufe 1** läuft ohne KI. **Stufe 2** bringt Claude dazu: Fälle mit Fotos und Manual, Recherche fürs Wiki und Manual-Suche. Die Meta-Brille ist vorbereitet.
 
 Built by Frank G – Certified IBM AI Developer
 
@@ -11,7 +11,10 @@ Built by Frank G – Certified IBM AI Developer
 | Datei | Wofür |
 |---|---|
 | `index.html`, `css/`, `js/` | die App |
-| `js/config.js` | **hier** kommen später deine Supabase-Daten rein |
+| `js/config.js` | **hier** stehen deine Supabase-Daten und die Worker-Adresse (nicht im Update-Paket, damit nichts überschrieben wird) |
+| `js/config.example.js` | Vorlage für `config.js` |
+| `worker/worker.js` | Stufe 2: Cloudflare Worker, der den Claude-Schlüssel hält |
+| `supabase/stufe2.sql` | Stufe 2: Tabelle für den Gesprächsverlauf |
 | `sw.js`, `manifest.webmanifest`, `icons/` | damit die App auf dem iPhone wie eine echte App läuft und offline startet |
 | `supabase/schema.sql` | legt die Datenbank an |
 | `kunden-vorlage.csv` | Vorlage für den Import deiner Bestandskunden |
@@ -82,11 +85,43 @@ Unter **Kunden → CSV-Import** (oder unten über „Daten und Sicherung“).
 
 ## Updates
 
-Wenn du Dateien änderst, kommen sie beim nächsten Öffnen mit Internet automatisch aufs iPhone. Bei größeren Änderungen in `sw.js` die Zeile `VERSION` hochzählen (z. B. `tormat-v2`), dann wird der alte Zwischenspeicher aufgeräumt.
+Wenn du Dateien änderst, kommen sie beim nächsten Öffnen mit Internet automatisch aufs iPhone. Bei größeren Änderungen in `sw.js` die Zeile `VERSION` hochzählen (Stufe 2 steht schon auf `tormat-v2`), dann wird der alte Zwischenspeicher aufgeräumt.
 
-## Stufe 2 (kommt als Nächstes)
+## Stufe 2: Claude in der Werkstatt
 
-- **Fall mit Claude:** Fotos, Symptom und Messwerte, Claude bekommt Manual, Wiki und Reparaturgeschichte der Box, aber keine Kundendaten.
-- **Recherche und Manual-Suche** in deinen Quellen, mit deiner Freigabe.
-- **Meta-Brille** über ATELIER TO GO. Die Tabelle `photos` kennt schon die Quelle `glasses`.
-- Dafür kommt ein **Cloudflare Worker** dazu, der den Claude-Schlüssel sicher hält. Der Schlüssel kommt nie in den Browser.
+Was dazukommt:
+
+- **Fall mit Claude:** Am Einsatz einer Jukebox auf „Fall mit Claude starten“. Du schreibst Symptom, Messwerte und Fragen, schickst Fotos, und Claude antwortet Schritt für Schritt. Claude bekommt das ausgewählte Manual, das Wiki zum Modell, die Geschichte dieser Box und gelöste Fälle an gleichen Modellen. **Name und Adresse des Kunden gehen nie mit.**
+- **Material steuern:** Oben im Fall wählst du, welche Dokumente mitgehen, und kannst Seiten eingrenzen (z. B. „8-17“). Das spart viel Geld. „Gründlich“ nimmt das stärkere Modell.
+- **Vorlesen:** Jede Antwort hat einen Knopf „Vorlesen“, und du kannst automatisches Vorlesen einschalten. Diktieren geht über das Mikrofon der iPhone-Tastatur.
+- **Fall abschließen:** Claude fasst Ursache und Lösung zusammen und schlägt einen Wiki-Eintrag vor. Du prüfst, änderst und speicherst.
+- **Recherche:** In jedem Modell-Ordner unter Wissen. Claude sucht im Netz (auf Wunsch nur in deinen Quellen) und legt einen Entwurf an, den du als ungeprüft ins Wiki übernimmst.
+- **Manual-Suche:** Ebenfalls im Modell-Ordner. Claude zeigt Treffer mit Quelle, Variante und ob frei oder zu kaufen. Nur freie PDFs lassen sich mit „Übernehmen“ direkt in den Ordner laden, alles andere öffnest du selbst.
+
+### Einrichten
+
+1. **Supabase:** Im SQL Editor `supabase/stufe2.sql` ausführen (neue Tabelle für den Gesprächsverlauf).
+2. **Anthropic:** Auf console.anthropic.com einen **API Key** anlegen und Guthaben aufladen. Unter Limits ein **monatliches Ausgabenlimit** setzen, dann gibt es keine Überraschungen.
+3. **Cloudflare:** Workers & Pages → Create → Worker (Vorlage „Hello World“), Name z. B. `tormat-claude`, Deploy. Dann **Edit code**, alles durch den Inhalt von `worker/worker.js` ersetzen, Deploy.
+4. Im Worker unter **Settings → Variables and Secrets** eintragen:
+   - `ANTHROPIC_API_KEY` als **Secret**
+   - `SUPABASE_URL` und `SUPABASE_ANON_KEY` (dieselben Werte wie in `config.js`)
+   - `OWNER_EMAIL`: deine Login-E-Mail, nur dieses Konto darf Claude nutzen
+   - `ALLOWED_ORIGIN`: deine GitHub-Pages-Adresse ohne Pfad, z. B. `https://deinname.github.io`
+   - optional `MODEL` (Standard `claude-sonnet-5-5`) und `MODEL_DEEP` (Standard `claude-opus-5-5`)
+5. **App:** In deiner `js/config.js` die Zeile `workerUrl: 'https://tormat-claude.DEIN-NAME.workers.dev',` ergänzen. Deine übrigen Einträge bleiben, wie sie sind (siehe `js/config.example.js`).
+6. **Testen:** Unten auf „Daten und Sicherung“ → Claude → „Verbindung testen“.
+
+### Kosten im Blick
+
+- Abgerechnet wird nach Verbrauch über dein Anthropic-Konto, getrennt von einem Claude-Abo.
+- Teuer ist vor allem das Manual: Jede Seite zählt laut Anthropic etwa 1.500 bis 3.000 Text-Tokens plus bis zu rund 1.600 Bild-Tokens. Folgefragen im selben Fall sind durch Zwischenspeicherung deutlich günstiger, solange du das Material nicht änderst.
+- Websuche kostet laut Anthropic zusätzlich 10 Dollar pro 1.000 Suchen. Eine Recherche nutzt höchstens 5 Suchen, eine Manual-Suche höchstens 6.
+- Tipp: Für den Anfang nur die passenden Seiten eines Manuals mitgeben und „Gründlich“ nur für harte Fälle.
+
+### Für ATELIER TO GO (Meta-Brille)
+
+Die Brille kann zwei Wege nutzen, beide mit demselben Supabase-Login wie TORMAT:
+
+1. **Nur Fotos liefern (einfach):** Foto in den Bucket `files` unter `<user-id>/photos/<uuid>.jpg` hochladen und eine Zeile in `photos` anlegen mit `machine_id`, `job_id` des offenen Falls und `source: 'glasses'`. TORMAT zeigt das Foto im offenen Fall automatisch als „Brille“ an und schickt es mit der nächsten Nachricht mit.
+2. **Freihändig mit Claude sprechen:** `POST {workerUrl}/case` mit `Authorization: Bearer <access_token>` und dem Body `{ deep, context, docs, messages: [{ role, text, images: [signierte https-URLs] }] }`. Die Antwort kommt als Stream (Server-Sent Events, `text_delta`) und kann direkt vorgelesen werden. Danach beide Nachrichten in `case_messages` speichern, damit TORMAT den Verlauf kennt.

@@ -163,6 +163,7 @@
       r.hidden = false;
       r.innerHTML = `<h2>${pl(W.length + Dd.length, 'Treffer', 'Treffer')} <span class="s">für „${esc(view.wq.trim())}“</span></h2>` + W.map(w => wikiCard(w, true)).join('') + Dd.map(docRow).join('') + (W.length + Dd.length ? '' : '<div class="empty">Nichts gefunden. In Stufe 2 kann Claude dazu online recherchieren.</div>');
     }
+    $('#s2hint').innerHTML = AI.ready() ? '<b>Claude ist verbunden</b>In jedem Modell-Ordner kannst du recherchieren lassen und fehlende Manuals suchen. Was Claude findet, landet als ungeprüft im Wiki, bis du es an der Box bestätigst.' : '<b>Stufe 2</b>Mit verbundenem Claude-Worker gibt es hier Recherche auf Zuruf, Manual-Suche mit deiner Freigabe und Fälle mit Fotos von Handy und später der Meta-Brille.';
     $('#srcs').innerHTML = D().sources.map(x => `<div class="srow"><span><b>${esc(x.host)}</b><br><span class="s">${esc(x.url)}</span></span><button class="btn g sm" data-act="srcdel" data-id="${esc(x.id)}">Entfernen</button></div>`).join('') || '<div class="empty">Noch keine Quelle. Füg Foren oder Seiten hinzu, denen du vertraust.</div>';
   }
 
@@ -267,7 +268,7 @@
   function openMach(id) {
     const m = mById(id); if (!m) return;
     const c = cSafe(m.customer_id), js = jOf(m.id), docs = docsOf(m.brand, m.model);
-    const tl = js.map(j => `<div class="ev ${j.status !== 'Erledigt' ? 'open' : ''}"><div class="evh"><b style="font-family:var(--fd);font-size:19px">${esc(de(j.date))}</b>${stc(j.status)}${j.due && j.status !== 'Erledigt' ? `<span class="s">bis ${esc(ds(j.due))}</span>` : ''}<span class="grow"></span><button class="btn g sm" data-act="editjob" data-id="${esc(j.id)}">Bearbeiten</button></div><p><b>Symptom:</b> ${esc(j.symptom)}</p>${j.cause ? `<p><b>Ursache:</b> ${esc(j.cause)}</p>` : ''}${j.fix ? `<p><b>Lösung:</b> ${esc(j.fix)}</p>` : ''}</div>`).join('') || '<div class="empty">Noch kein Einsatz.</div>';
+    const tl = js.map(j => `<div class="ev ${j.status !== 'Erledigt' ? 'open' : ''}"><div class="evh"><b style="font-family:var(--fd);font-size:19px">${esc(de(j.date))}</b>${stc(j.status)}${j.due && j.status !== 'Erledigt' ? `<span class="s">bis ${esc(ds(j.due))}</span>` : ''}<span class="grow"></span><button class="btn g sm" data-act="editjob" data-id="${esc(j.id)}">Bearbeiten</button></div><p><b>Symptom:</b> ${esc(j.symptom)}</p>${j.cause ? `<p><b>Ursache:</b> ${esc(j.cause)}</p>` : ''}${j.fix ? `<p><b>Lösung:</b> ${esc(j.fix)}</p>` : ''}${(() => { const n = D().case_messages.filter(x => x.job_id === j.id).length; return j.status !== 'Erledigt' ? `<div class="row"><button class="btn sm" data-act="case" data-id="${esc(j.id)}">${n ? 'Fall mit Claude öffnen' : 'Fall mit Claude starten'}</button></div>` : n ? `<div class="row"><button class="btn g sm" data-act="case" data-id="${esc(j.id)}">Verlauf ansehen</button></div>` : ''; })()}</div>`).join('') || '<div class="empty">Noch kein Einsatz.</div>';
     sheet(head(`<div style="display:flex;gap:14px;align-items:center">${disc(m.brand, 64)}<div><h2 style="font-size:32px">${esc(br(m.brand).n + ' ' + m.model)}</h2><p class="s" style="margin:2px 0 0">${esc(m.serial ? 'S/N ' + m.serial : 'ohne Seriennummer')}</p></div></div>`) +
       `<button class="strip" style="--sc:${br(m.brand).c}" data-act="cust" data-id="${esc(c.id)}"><span class="code">${esc(c.code)}</span><span><b>${esc(name(c))}</b><span class="l2">${esc(c.town || '')}</span></span></button>` +
       `<div class="row"><button class="btn g sm" data-act="editmach" data-id="${esc(m.id)}">Bearbeiten</button><button class="btn g sm" data-act="fold" data-b="${esc(m.brand)}" data-m="${esc(m.model)}">Ordner ${esc(br(m.brand).n + ' ' + m.model)}</button></div>` +
@@ -276,7 +277,7 @@
       `<div class="sec"><div class="sech"><h3>Einsätze</h3><button class="btn sm" data-act="newjob" data-id="${esc(m.id)}">Neuer Einsatz</button></div><div id="jform"></div><div class="tl">${tl}</div></div>` +
       `<div class="sec"><h3>Fotos</h3><div class="row"><label class="btn g sm">Foto vom Handy<input type="file" accept="image/*" id="ph" data-id="${esc(m.id)}" hidden></label><button class="btn g sm" disabled title="Kommt mit ATELIER TO GO">Foto von der Brille</button></div><p class="s" style="margin:0">Die Meta-Brille kommt über ATELIER TO GO dazu. Die Datenbank ist dafür schon vorbereitet.</p><div class="thumbs" id="phs"></div></div>` +
       `<div class="sec"><h3>Dokumente</h3>${docs.map(docRow).join('') || '<div class="empty">Kein Dokument für dieses Modell.</div>'}</div>` +
-      `<div class="hint"><b>Stufe 2: Fall mit Claude</b>Hier öffnest du später einen Fall mit Fotos und Messwerten. Claude bekommt automatisch Manual, Wiki und Reparaturgeschichte dieser Jukebox, aber nie Name oder Adresse des Kunden.</div>`);
+      `<div class="hint"><b>Fall mit Claude</b>Am Einsatz öffnest du den Fall. Claude bekommt Manual, Wiki und Reparaturgeschichte dieser Jukebox, aber nie Name oder Adresse des Kunden.</div>`);
     fillThumbs(m.id);
   }
   function jobForm(mid, jid) {
@@ -289,8 +290,8 @@
   function openFolder(b, m) {
     const W = wikiOf(b, m), Dd = docsOf(b, m), C = casesOf(b, m), X = D().machines.filter(y => y.brand === b && y.model === m);
     sheet(head(`<div style="display:flex;gap:14px;align-items:center">${disc(b, 64)}<div><h2 style="font-size:32px">${esc(br(b).n + ' ' + m)}</h2><p class="s" style="margin:2px 0 0">${esc(pl(X.length, 'Box', 'Boxen'))} bei Kunden</p></div></div>`) +
-      `<div class="sec"><div class="sech"><h3>Wiki</h3><button class="btn g sm" data-act="newwiki" data-b="${esc(b)}" data-m="${esc(m)}">+ Eintrag</button></div>${W.map(w => wikiCard(w, false)).join('') || '<div class="empty">Noch kein Eintrag. Schreib auf, was du an dieser Box gelernt hast.</div>'}<div class="hint"><b>Recherchieren lassen</b>In Stufe 2 sagst du zum Beispiel „Recherchiere Auto-Speed bei der ${esc(m)}“. Claude sucht in deinen Quellen und legt hier einen Eintrag an, als ungeprüft markiert, bis du ihn an der Box bestätigst.</div></div>` +
-      `<div class="sec"><div class="sech"><h3>Dokumente</h3><label class="btn g sm">PDF hinzufügen<input type="file" accept="application/pdf,image/*" class="upf" data-b="${esc(b)}" data-m="${esc(m)}" hidden></label></div>${Dd.map(docRow).join('') || '<div class="empty">Noch kein Dokument in diesem Ordner.</div>'}<div class="hint"><b>Manual fehlt?</b>In Stufe 2 sucht Claude online und zeigt dir die Treffer mit Quelle, Variante und ob frei oder zu kaufen. Erst nach deinem Übernehmen landet die Datei hier.</div></div>` +
+      `<div class="sec"><div class="sech"><h3>Wiki</h3><button class="btn g sm" data-act="newwiki" data-b="${esc(b)}" data-m="${esc(m)}">+ Eintrag</button></div>${W.map(w => wikiCard(w, false)).join('') || '<div class="empty">Noch kein Eintrag. Schreib auf, was du an dieser Box gelernt hast.</div>'}${AI.ready() ? `<form class="lf panel" id="rf" data-b="${esc(b)}" data-m="${esc(m)}"><h3 style="font-size:22px">Claude recherchieren lassen</h3><label class="f">Was soll Claude herausfinden?<textarea id="r-q" placeholder="z. B. Typische Ursachen, wenn der Tormat nicht einschreibt"></textarea></label><label class="ok"><input type="checkbox" id="r-own" ${D().sources.length ? 'checked' : 'disabled'}><span>Nur in meinen Quellen suchen (${D().sources.length})</span></label><button class="btn" type="submit">Recherchieren</button></form><div id="rout"></div>` : `<div class="hint"><b>Recherchieren lassen</b>Mit verbundenem Claude-Worker sagst du hier zum Beispiel „Recherchiere Auto-Speed bei der ${esc(m)}“. Claude sucht in deinen Quellen und legt einen Eintrag an, als ungeprüft markiert, bis du ihn an der Box bestätigst.</div>`}</div>` +
+      `<div class="sec"><div class="sech"><h3>Dokumente</h3><label class="btn g sm">PDF hinzufügen<input type="file" accept="application/pdf,image/*" class="upf" data-b="${esc(b)}" data-m="${esc(m)}" hidden></label></div>${Dd.map(docRow).join('') || '<div class="empty">Noch kein Dokument in diesem Ordner.</div>'}${AI.ready() ? `<div class="row"><button class="btn g sm" data-act="mansearch" data-b="${esc(b)}" data-m="${esc(m)}">Manual online suchen</button></div><div class="sec" id="mout"></div>` : `<div class="hint"><b>Manual fehlt?</b>Mit verbundenem Claude-Worker sucht Claude online und zeigt dir die Treffer mit Quelle, Variante und ob frei oder zu kaufen. Erst nach deinem Übernehmen landet die Datei hier.</div>`}</div>` +
       `<div class="sec"><h3>Fälle</h3><div class="tl">${C.map(j => { const x = mById(j.machine_id), c = cSafe(x.customer_id); return `<div class="ev ${j.status !== 'Erledigt' ? 'open' : ''}"><div class="evh"><b style="font-family:var(--fd);font-size:19px">${esc(de(j.date))}</b>${stc(j.status)}<button class="chip sm" data-act="mach" data-id="${esc(x.id)}">${esc(c.code + (x.serial ? ' · ' + x.serial : ''))}</button></div><p><b>Symptom:</b> ${esc(j.symptom)}</p>${j.cause ? `<p><b>Ursache:</b> ${esc(j.cause)}</p>` : ''}${j.fix ? `<p><b>Lösung:</b> ${esc(j.fix)}</p>` : ''}</div>`; }).join('') || '<div class="empty">Noch kein Fall zu diesem Modell.</div>'}</div></div>`);
   }
   function wikiForm(id, b, m) {
@@ -324,6 +325,7 @@
     sheet(title('Daten und Sicherung') +
       (live ? `<div class="panel" style="display:grid;gap:8px"><p style="margin:0"><b>Angemeldet</b> als ${esc(T.email() || '…')}</p><p class="s" style="margin:0;font-size:15px">${s.lastSync ? 'Zuletzt abgeglichen ' + esc(s.lastSync.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })) : 'Noch nicht abgeglichen'} · ${s.pending ? esc(pl(s.pending, 'Änderung wartet', 'Änderungen warten')) : 'alles gespeichert'}${navigator.onLine ? '' : ' · offline'}</p>${s.state === 'error' ? `<p class="err">${esc(s.error)}</p><div class="row"><button class="btn g sm" data-act="sync">Nochmal versuchen</button><button class="btn g sm warn" data-act="skip">Diese Änderung verwerfen</button></div>` : `<div class="row"><button class="btn g sm" data-act="sync">Jetzt abgleichen</button></div>`}</div>`
         : `<div class="hint"><b>Demo-Modus</b>Es ist noch keine Datenbank verbunden. Alles hier ist erfunden und wird nicht gespeichert. Trag in js/config.js die Project URL und den anon Key deines Supabase-Projekts ein, dann arbeitest du mit deinen echten Daten.</div>`) +
+      (live ? `<div class="sec"><h3>Claude (Stufe 2)</h3>${CFG.workerUrl ? `<div class="row"><button class="btn g sm" data-act="aiping">Verbindung testen</button></div><p class="s" id="aiout" style="margin:0;font-size:15px"></p>` : '<p style="margin:0">Noch nicht verbunden. Trag in js/config.js die workerUrl deines Cloudflare Workers ein.</p>'}${T.missing.has('case_messages') ? '<p class="err">In Supabase fehlt noch die Tabelle für Fälle. Bitte supabase/stufe2.sql im SQL Editor ausführen.</p>' : ''}</div>` : '') +
       `<div class="sec"><h3>Bestandskunden importieren</h3><p style="margin:0">CSV aus Excel oder Numbers, mit Spalten wie Vorname, Nachname, Firma, Straße, PLZ, Ort, Telefon, E-Mail, Notiz. Wenn Marke und Modell dabei sind, lege ich die Jukebox gleich mit an.</p><div class="row"><label class="btn g sm" for="imp2">CSV auswählen<input id="imp2" type="file" accept=".csv,text/csv,text/plain" hidden></label></div></div>` +
       `<div class="sec"><h3>Sicherung</h3><p style="margin:0">Alle Daten als JSON-Datei. Lege sie ab und zu in deine Cloud.</p><div class="row"><button class="btn g sm" data-act="backup">Sicherung herunterladen</button></div></div>` +
       (live ? `<div class="sec"><h3>Abmelden</h3><div class="row"><button class="btn g sm warn" data-act="logout">Abmelden</button></div><p class="s" style="margin:0">Beim Abmelden wird der Zwischenspeicher auf diesem Gerät geleert.</p></div>` : ''));
@@ -397,6 +399,293 @@
     return doc.output('blob');
   }
 
+  // ======================================================================
+  // Stufe 2: Claude
+  // ======================================================================
+  const AI = {
+    ready: () => T.mode === 'live' && !!CFG.workerUrl,
+    base: () => String(CFG.workerUrl || '').replace(/\/+$/, ''),
+    async headers() { const t = await T.token(); if (!t) throw new Error('Bitte neu anmelden'); return { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }; },
+    async post(path, body) {
+      const r = await fetch(AI.base() + path, { method: 'POST', headers: await AI.headers(), body: JSON.stringify(body) });
+      let j = null; try { j = await r.json(); } catch (e) { /* leer */ }
+      if (!r.ok) throw new Error((j && j.error) || 'Fehler ' + r.status);
+      return j;
+    },
+    async pdf(url) {
+      const r = await fetch(AI.base() + '/fetch', { method: 'POST', headers: await AI.headers(), body: JSON.stringify({ url }) });
+      if (!r.ok) { let j = null; try { j = await r.json(); } catch (e) { /* leer */ } throw new Error((j && j.error) || 'Fehler ' + r.status); }
+      return r.blob();
+    },
+    async stream(path, body, onText) {
+      const r = await fetch(AI.base() + path, { method: 'POST', headers: await AI.headers(), body: JSON.stringify(body) });
+      if (!r.ok) { let j = null; try { j = await r.json(); } catch (e) { /* leer */ } throw new Error((j && j.error) || 'Fehler ' + r.status); }
+      const rd = r.body.getReader(), dec = new TextDecoder();
+      let buf = '', full = '', stop = '';
+      for (;;) {
+        const { value, done } = await rd.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true }).replace(/\r/g, '');
+        let i;
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+          const line = chunk.split('\n').find(l => l.startsWith('data:'));
+          if (!line) continue;
+          let ev; try { ev = JSON.parse(line.slice(5)); } catch (e) { continue; }
+          if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta') { full += ev.delta.text; onText(full); }
+          else if (ev.type === 'message_delta' && ev.delta) stop = ev.delta.stop_reason || stop;
+          else if (ev.type === 'error') throw new Error((ev.error && ev.error.message) || 'Claude-Fehler');
+        }
+      }
+      return { text: full, stop };
+    }
+  };
+
+  // Mini-Markdown für Claudes Antworten (erst escapen, dann formatieren)
+  const inl = s => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/^#{1,6}\s*/, '');
+  function md(t) {
+    let h = '', list = false;
+    for (const l of esc(t).split('\n')) {
+      const m = l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
+      if (m) { if (!list) { h += '<ul>'; list = true; } h += `<li>${inl(m[1])}</li>`; }
+      else { if (list) { h += '</ul>'; list = false; } if (l.trim()) h += `<p>${inl(l)}</p>`; }
+    }
+    return list ? h + '</ul>' : h;
+  }
+  const plain = t => String(t || '').replace(/\*\*/g, '').replace(/^\s*(?:[-*•]|\d+[.)])\s+/gm, '').replace(/#+\s*/g, '');
+  function speak(t) {
+    if (!('speechSynthesis' in window)) { toast('Vorlesen geht in diesem Browser nicht'); return; }
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(plain(t)); u.lang = 'de-DE';
+    const v = speechSynthesis.getVoices().find(x => /^de/i.test(x.lang)); if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  }
+
+  // Zustand pro Fall: welches Material, gründlich, vorlesen
+  const CS = new Map();
+  const CASE = { id: null, busy: false, pending: [] };
+  function caseSt(jid) {
+    if (!CS.has(jid)) {
+      const j = D().jobs.find(x => x.id === jid), m = j && mById(j.machine_id);
+      const docs = m ? docsOf(m.brand, m.model).filter(d => d.path) : [];
+      const first = docs.find(d => d.type === 'Service Manual') || docs[0];
+      CS.set(jid, { docs: new Map(docs.map(d => [d.id, { on: !!first && d.id === first.id, pages: '' }])), deep: false, speak: false });
+    }
+    return CS.get(jid);
+  }
+  const msgsOf = jid => D().case_messages.filter(x => x.job_id === jid).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  function parseRange(txt, n) {
+    const out = [];
+    for (const part of String(txt || '').split(/[,;\s]+/).filter(Boolean)) {
+      const m = part.match(/^(\d+)(?:[-–](\d+))?$/); if (!m) continue;
+      let a = +m[1], b = m[2] ? +m[2] : a; if (a > b) [a, b] = [b, a];
+      for (let i = Math.max(1, a); i <= Math.min(n || b, b); i++) if (!out.includes(i - 1)) out.push(i - 1);
+    }
+    return out.sort((x, y) => x - y);
+  }
+  const countPages = (txt, n) => { const r = parseRange(txt, n || 9999); return r.length || n || 0; };
+  function caseCost(jid) {
+    const st = caseSt(jid); let docs = 0, pages = 0;
+    for (const [id, o] of st.docs) if (o.on) { const d = D().docs.find(x => x.id === id); if (!d) continue; docs++; pages += o.pages ? countPages(o.pages, d.pages) : (d.pages || 0); }
+    return docs ? `${pl(docs, 'Dokument', 'Dokumente')}${pages ? `, ca. ${pl(pages, 'Seite', 'Seiten')}` : ''}` : 'nur Verlauf, Wiki und Fälle';
+  }
+  function caseContext(j, st) {
+    const m = mById(j.machine_id), B = br(m.brand).n, L = [];
+    L.push(`Jukebox: ${B} ${m.model}${m.serial ? `, S/N ${m.serial}` : ''}`);
+    if ((m.mods || []).length) L.push('Umbauten: ' + m.mods.join('; '));
+    if (m.notes) L.push('Notiz zur Box: ' + m.notes);
+    L.push(`Aktueller Fall vom ${de(j.date)}, Status ${j.status}: ${j.symptom}`);
+    const prev = jOf(m.id).filter(x => x.id !== j.id);
+    if (prev.length) { L.push('\nFrühere Einsätze an dieser Box:'); prev.slice(0, 10).forEach(x => L.push(`- ${de(x.date)}: ${x.symptom}${x.cause ? ` | Ursache: ${x.cause}` : ''}${x.fix ? ` | Lösung: ${x.fix}` : ''}`)); }
+    const same = D().jobs.filter(x => x.id !== j.id && x.cause && (y => y && y.id !== m.id && y.brand === m.brand && y.model === m.model)(mById(x.machine_id)));
+    if (same.length) { L.push(`\nGelöste Fälle an anderen ${B} ${m.model}:`); same.slice(0, 12).forEach(x => L.push(`- ${x.symptom} | Ursache: ${x.cause}${x.fix ? ` | Lösung: ${x.fix}` : ''}`)); }
+    const W = wikiOf(m.brand, m.model);
+    if (W.length) { L.push(`\nWiki zu ${B} ${m.model}:`); W.forEach(w => L.push(`- [${w.verified ? 'geprüft' : 'ungeprüft'}] ${w.title}: ${w.body}${w.source ? ` (Quelle: ${w.source})` : ''}`)); }
+    const sel = [...st.docs].filter(([, o]) => o.on).map(([id, o]) => { const d = D().docs.find(x => x.id === id); return d ? `- ${d.title}${o.pages ? ` (nur Seiten ${o.pages} des Originals; in der Beilage beginnt die Zählung bei 1)` : ''}` : ''; }).filter(Boolean);
+    if (sel.length) L.push('\nBeigefügte Dokumente:\n' + sel.join('\n'));
+    return L.join('\n');
+  }
+  const DOCURL = new Map(), SLICE = new Map();
+  async function signedDocUrl(d) {
+    const c = DOCURL.get(d.id);
+    if (c && c.exp > Date.now()) return c.url;
+    const url = await T.url(d.path, 3600);
+    DOCURL.set(d.id, { url, exp: Date.now() + 50 * 60000 });
+    return url;
+  }
+  let pdfLibP = null;
+  const loadPdfLib = () => pdfLibP || (pdfLibP = new Promise((res, rej) => {
+    if (window.PDFLib) return res(window.PDFLib);
+    const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+    s.onload = () => res(window.PDFLib); s.onerror = () => { pdfLibP = null; rej(new Error('pdf-lib')); };
+    document.head.appendChild(s);
+  }));
+  function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+  async function sliceDoc(d, pages) {
+    const key = d.id + '|' + pages;
+    if (SLICE.has(key)) return SLICE.get(key);
+    const PDFLib = await loadPdfLib();
+    const bytes = await (await fetch(await signedDocUrl(d))).arrayBuffer();
+    const src = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
+    const idx = parseRange(pages, src.getPageCount());
+    if (!idx.length) throw new Error('Seitenangabe passt nicht');
+    const out = await PDFLib.PDFDocument.create();
+    out.setCreationDate(new Date(0)); out.setModificationDate(new Date(0)); out.setProducer('TORMAT'); out.setCreator('TORMAT');
+    (await out.copyPages(src, idx)).forEach(pg => out.addPage(pg));
+    const data = b64(await out.save());
+    SLICE.set(key, data);
+    return data;
+  }
+  async function caseDocs(jid) {
+    const st = caseSt(jid), out = [];
+    for (const [id, o] of st.docs) {
+      if (!o.on) continue;
+      const d = D().docs.find(x => x.id === id); if (!d || !d.path) continue;
+      if (o.pages) {
+        try { out.push({ title: `${d.title} (Seiten ${o.pages})`, data: await sliceDoc(d, o.pages) }); continue; }
+        catch (e) { toast('Seitenauswahl ging nicht, ich schicke das ganze Dokument'); }
+      }
+      out.push({ title: d.title, url: await signedDocUrl(d) });
+    }
+    return out;
+  }
+  async function casePayload(jid, noDocs) {
+    const j = D().jobs.find(x => x.id === jid), st = caseSt(jid), messages = [];
+    for (const x of msgsOf(jid)) {
+      const images = [];
+      for (const pid of x.photo_ids || []) { const p = D().photos.find(y => y.id === pid); if (!p) continue; try { const u = await T.url(p.path, 3600); if (/^https:/.test(u)) images.push(u); } catch (e) { /* Foto fehlt */ } }
+      messages.push({ role: x.role, text: x.body, images });
+    }
+    return { deep: st.deep, context: caseContext(j, st), docs: noDocs ? [] : await caseDocs(jid), messages };
+  }
+  async function fillImgs(root) {
+    for (const img of root.querySelectorAll('img[data-path]')) {
+      if (img.src) continue;
+      const path = img.dataset.path; let u = PHURL.get(path);
+      if (!u) { try { u = await T.url(path, 3600); PHURL.set(path, u); } catch (e) { continue; } }
+      if (/^(https:|blob:)/.test(u)) img.src = u;
+    }
+  }
+  const photoImg = p => `<img data-path="${esc(p.path)}" alt="Foto">`;
+  function msgHTML(x) {
+    const ph = (x.photo_ids || []).map(id => D().photos.find(p => p.id === id)).filter(Boolean);
+    const time = (d => isNaN(d) ? '' : d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }))(new Date(x.created_at));
+    if (x.role === 'user') return `<div class="msg me">${ph.length ? `<div class="thumbs">${ph.map(photoImg).join('')}</div>` : ''}<p>${esc(x.body)}</p><span class="s">${esc(time)}</span></div>`;
+    return `<div class="msg ai"><div class="md">${md(x.body)}</div><div class="row" style="justify-content:space-between"><span class="s">Claude · ${esc(time)}</span><button class="mini2" data-act="speak" data-id="${esc(x.id)}">Vorlesen</button></div></div>`;
+  }
+  function renderMsgs(streamText) {
+    const box = $('#msgs'); if (!box || !CASE.id) return;
+    const L = msgsOf(CASE.id);
+    let h = L.map(msgHTML).join('');
+    if (streamText != null) h += `<div class="msg ai"><div class="md">${streamText ? md(streamText) : '<p class="s">Claude liest mit …</p>'}</div></div>`;
+    box.innerHTML = h || '<div class="empty">Beschreib das Problem, schick ein Foto oder einen Messwert. Claude bekommt das Material oben, das Wiki und die Geschichte dieser Box, aber keine Kundendaten.</div>';
+    fillImgs(box);
+    const last = box.lastElementChild; if (last && streamText != null) last.scrollIntoView({ block: 'end' });
+  }
+  function pendingPhotos() {
+    const used = new Set(msgsOf(CASE.id).flatMap(x => x.photo_ids || []));
+    const glasses = D().photos.filter(p => p.job_id === CASE.id && p.source === 'glasses' && !used.has(p.id));
+    const ids = new Set(CASE.pending.map(p => p.id));
+    return [...CASE.pending, ...glasses.filter(p => !ids.has(p.id))];
+  }
+  function renderPend() {
+    const box = $('#cpend'); if (!box) return;
+    const P = pendingPhotos();
+    box.innerHTML = P.map(p => `<figure>${photoImg(p)}<figcaption>${p.source === 'glasses' ? 'Brille' : 'Handy'}</figcaption></figure>`).join('');
+    fillImgs(box);
+  }
+  function openCase(jid) {
+    const j = D().jobs.find(x => x.id === jid); if (!j) return;
+    const m = mById(j.machine_id); if (!m) return;
+    if (CASE.id !== jid) CASE.pending = [];
+    CASE.id = jid;
+    const st = caseSt(jid);
+    const docs = docsOf(m.brand, m.model).filter(d => d.path);
+    const fresh = !msgsOf(jid).length;
+    const docRows = docs.map(d => { const o = st.docs.get(d.id) || { on: false, pages: '' }; return `<div class="cdoc"><label class="ok"><input type="checkbox" data-cdoc="${esc(d.id)}" ${o.on ? 'checked' : ''}><span>${esc(d.title)}${d.pages ? ` <span class="s">${d.pages} S.</span>` : ''}</span></label><input data-cpg="${esc(d.id)}" value="${esc(o.pages)}" placeholder="alle Seiten" aria-label="Seiten, z. B. 8-17" inputmode="text"></div>`; }).join('');
+    sheet(head(`<div><h2 style="font-size:30px">Fall · ${esc(br(m.brand).n + ' ' + m.model)}</h2><p class="s" style="margin:2px 0 0">${esc(de(j.date))} · ${esc(j.status)}${m.serial ? ' · S/N ' + esc(m.serial) : ''}</p></div>`) +
+      (AI.ready() ? '' : `<div class="hint"><b>Claude ist noch nicht verbunden</b>${T.mode === 'demo' ? 'Im Demo-Modus siehst du einen echten Beispielverlauf, Claude antwortet hier aber nicht.' : 'Trag in js/config.js die workerUrl deines Cloudflare Workers ein.'}</div>`) +
+      `<details class="cset"${fresh ? ' open' : ''}><summary>Material für Claude: <span id="ccost">${esc(caseCost(jid))}</span></summary><div class="sec" style="margin-top:10px">${docRows || '<p class="s" style="margin:0">Für dieses Modell liegt noch kein Dokument in TORMAT. Claude arbeitet dann mit Wiki, Fällen und Allgemeinwissen.</p>'}${docs.length ? '<p class="s" style="margin:0">Seiten eingrenzen spart Kosten, z. B. „8-17“. Ein ganzes Manual mit 40 Seiten ist viel Lesestoff.</p>' : ''}<label class="ok"><input type="checkbox" id="c-deep" ${st.deep ? 'checked' : ''}><span>Gründlich: stärkeres Modell, langsamer und teurer</span></label><label class="ok"><input type="checkbox" id="c-speak" ${st.speak ? 'checked' : ''}><span>Antworten automatisch vorlesen</span></label></div></details>` +
+      `<div class="msgs" id="msgs"></div>` +
+      `<form class="composer" id="cform"><div class="thumbs" id="cpend"></div><textarea id="cmsg" rows="3" placeholder="Symptom, Messwert oder Frage">${fresh ? esc('Symptom: ' + j.symptom) : ''}</textarea><div class="row"><label class="btn g sm">Foto<input type="file" accept="image/*" id="cph" hidden></label><button class="btn g sm" type="button" disabled title="Kommt mit ATELIER TO GO">Brille</button><span class="grow"></span><button class="btn" type="submit" id="csend">Senden</button></div></form>` +
+      `<div class="row"><button class="btn g sm" data-act="casesum" data-id="${esc(jid)}">Fall abschließen</button><button class="btn g sm" data-act="mach" data-id="${esc(m.id)}">Zur Jukebox</button></div><div id="csum"></div>`);
+    renderMsgs(); renderPend();
+    const box = $('#msgs'); if (box && box.lastElementChild) box.lastElementChild.scrollIntoView({ block: 'end' });
+  }
+  async function sendCase() {
+    const ta = $('#cmsg'); if (!ta || CASE.busy) return;
+    const text = ta.value.trim(), P = pendingPhotos();
+    if (!text && !P.length) { ta.focus(); return; }
+    if (!AI.ready()) { toast(T.mode === 'demo' ? 'Im Demo-Modus antwortet Claude nicht' : 'Claude ist noch nicht verbunden'); return; }
+    if (!navigator.onLine) { toast('Für Claude braucht es Internet'); return; }
+    const jid = CASE.id, st = caseSt(jid);
+    CASE.busy = true; $('#csend').disabled = true; $('#csend').textContent = 'Claude liest …';
+    T.put('case_messages', { job_id: jid, role: 'user', body: text || '(Foto)', photo_ids: P.map(p => p.id), created_at: new Date().toISOString() });
+    CASE.pending = []; ta.value = ''; renderPend(); renderMsgs('');
+    try {
+      const payload = await casePayload(jid);
+      const res = await AI.stream('/case', payload, t => { if (CASE.id === jid) renderMsgs(t); });
+      T.put('case_messages', { job_id: jid, role: 'assistant', body: res.text || '(keine Antwort)', photo_ids: [], meta: { deep: !!payload.deep, stop: res.stop }, created_at: new Date().toISOString() });
+      if (CASE.id === jid) renderMsgs();
+      if (st.speak && res.text) speak(res.text);
+    } catch (e) {
+      if (CASE.id === jid) renderMsgs();
+      toast('Claude: ' + (e.message || e));
+    } finally {
+      CASE.busy = false;
+      const b = $('#csend'); if (b) { b.disabled = false; b.textContent = 'Senden'; }
+    }
+  }
+  async function caseSummary(jid) {
+    const out = $('#csum'); if (!out) return;
+    if (!AI.ready()) { toast(T.mode === 'demo' ? 'Im Demo-Modus antwortet Claude nicht' : 'Claude ist noch nicht verbunden'); return; }
+    if (!msgsOf(jid).length) { toast('Der Fall hat noch keinen Verlauf'); return; }
+    out.innerHTML = '<p class="s">Claude fasst den Fall zusammen …</p>';
+    try {
+      const r = await AI.post('/summary', await casePayload(jid, true));
+      const s = r.summary || {}, w = s.wiki || null, j = D().jobs.find(x => x.id === jid), m = mById(j.machine_id);
+      out.innerHTML = `<form class="lf panel" id="csf" data-id="${esc(jid)}"><h3 style="font-size:22px">Fall abschließen</h3><label class="f">Ursache<textarea id="cs-cause">${esc(s.cause || '')}</textarea></label><label class="f">Lösung<textarea id="cs-fix">${esc(s.fix || '')}</textarea></label><label class="ok"><input type="checkbox" id="cs-w" ${w ? 'checked' : ''}><span>Als Wiki-Eintrag für ${esc(br(m.brand).n + ' ' + m.model)} speichern</span></label><div class="lf" id="cs-wf"><label class="f">Titel<input id="cs-title" value="${esc(w ? w.title || '' : '')}"></label><label class="f">Thema<input id="cs-topic" list="topics" value="${esc(w ? w.topic || '' : '')}"></label><label class="f">Text<textarea id="cs-body" style="min-height:120px">${esc(w ? w.body || '' : '')}</textarea></label><label class="f">Quelle<input id="cs-src" value="${esc(w ? w.source || 'eigener Fall' : 'eigener Fall')}"></label><label class="ok"><input type="checkbox" id="cs-ok" checked><span>Geprüft: an der Box bestätigt</span></label></div><datalist id="topics">${TOPICS.map(t => `<option value="${t}">`).join('')}</datalist><button class="btn" type="submit">Fall als erledigt speichern</button></form>`;
+      out.scrollIntoView({ block: 'start' });
+    } catch (e) { out.innerHTML = `<p class="err">${esc('Zusammenfassen ging nicht: ' + (e.message || e))}</p>`; }
+  }
+  async function doResearch(f) {
+    const b = f.dataset.b, m = f.dataset.m, q = val('r-q'), out = $('#rout');
+    if (!q) { $('#r-q').focus(); return; }
+    if (!navigator.onLine) { toast('Für die Recherche braucht es Internet'); return; }
+    const own = $('#r-own') && $('#r-own').checked;
+    const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Claude recherchiert …';
+    out.innerHTML = '<p class="s">Das dauert meist eine halbe bis zwei Minuten.</p>';
+    try {
+      const r = await AI.post('/research', { brand: br(b).n, model: m, question: q, domains: own ? D().sources.map(x => x.host).filter(Boolean) : [] });
+      const d = r.draft || {};
+      const srcs = Array.isArray(d.sources) ? d.sources : [];
+      out.innerHTML = `<form class="lf panel" id="rdf" data-b="${esc(b)}" data-m="${esc(m)}"><span class="wst no" style="justify-self:start">Entwurf, ungeprüft</span><label class="f">Titel<input id="rd-title" value="${esc(d.title || '')}"></label><label class="f">Thema<input id="rd-topic" list="topics" value="${esc(d.topic || '')}"></label><label class="f">Text<textarea id="rd-body" style="min-height:140px">${esc(d.body || '')}</textarea></label><div class="sec"><b>Quellen</b>${srcs.map(s => /^https:\/\//.test(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title || s.url)}</a>` : '').join('') || '<span class="s">keine</span>'}</div><input type="hidden" id="rd-src" value="${esc(srcs.map(s => s.url).join(' · '))}"><datalist id="topics">${TOPICS.map(t => `<option value="${t}">`).join('')}</datalist><div class="row"><button class="btn" type="submit">Ins Wiki, als ungeprüft</button><button class="btn g sm" type="button" data-act="rclear">Verwerfen</button></div></form>`;
+    } catch (e) { out.innerHTML = `<p class="err">${esc('Recherche ging nicht: ' + (e.message || e))}</p>`; }
+    finally { btn.disabled = false; btn.textContent = 'Recherchieren'; }
+  }
+  async function manualSearch(b, m) {
+    const out = $('#mout'); if (!out) return;
+    if (!navigator.onLine) { toast('Für die Suche braucht es Internet'); return; }
+    out.innerHTML = '<p class="s">Claude sucht nach Manuals für ' + esc(br(b).n + ' ' + m) + ' …</p>';
+    try {
+      const r = await AI.post('/manuals', { brand: br(b).n, model: m });
+      const L = r.candidates || [];
+      out.innerHTML = L.map((c, i) => `<div class="wk"><div class="evh"><span class="wst ${c.access === 'frei' ? 'ok' : 'no'}">${esc(c.access === 'frei' ? 'frei' : c.access === 'kaufen' ? 'zu kaufen' : 'unklar')}</span><span class="s">${esc(c.site || '')}</span></div><h4>${esc(c.title || 'Treffer')}</h4>${c.variant ? `<p>${esc(c.variant)}</p>` : ''}${c.note ? `<p class="src">${esc(c.note)}</p>` : ''}<div class="row">${/^https:\/\//.test(c.url) ? `<a class="btn g sm" href="${esc(c.url)}" target="_blank" rel="noopener">Ansehen</a>` : ''}${c.pdf && c.access !== 'kaufen' ? `<button class="btn sm" data-act="takeman" data-i="${i}" data-b="${esc(b)}" data-m="${esc(m)}">Übernehmen</button>` : ''}</div></div>`).join('') || '<div class="empty">Nichts Passendes gefunden.</div>';
+      MANUALS = L;
+    } catch (e) { out.innerHTML = `<p class="err">${esc('Suche ging nicht: ' + (e.message || e))}</p>`; }
+  }
+  let MANUALS = [];
+  async function takeManual(t) {
+    const c = MANUALS[+t.dataset.i]; if (!c) return;
+    t.disabled = true; t.textContent = 'Lädt …';
+    try {
+      const blob = await AI.pdf(c.url);
+      const path = await T.upload('docs', new File([blob], 'manual.pdf', { type: 'application/pdf' }), 'manual.pdf');
+      T.put('docs', { brand: t.dataset.b, model: t.dataset.m, title: c.title || 'Manual', type: 'Service Manual', pages: null, size_bytes: blob.size, path, note: 'aus Manual-Suche: ' + (c.site || c.url) });
+      toast('Manual übernommen'); openFolder(t.dataset.b, t.dataset.m);
+    } catch (e) { t.disabled = false; t.textContent = 'Übernehmen'; toast('Übernehmen ging nicht: ' + (e.message || e)); }
+  }
+
   // ---------- Klicks ----------
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-act]'); if (!t) return;
@@ -452,6 +741,17 @@
         T.logout().then(() => { close(); showLogin(); }); break;
       }
       case 'doimport': doImport(); break;
+      case 'case': openCase(id); break;
+      case 'casesum': caseSummary(id); break;
+      case 'speak': { const x = D().case_messages.find(y => y.id === id); if (x) speak(x.body); break; }
+      case 'mansearch': manualSearch(t.dataset.b, t.dataset.m); break;
+      case 'takeman': takeManual(t); break;
+      case 'rclear': { const o = $('#rout'); if (o) o.innerHTML = ''; break; }
+      case 'aiping': {
+        const o = $('#aiout'); if (!o) break; o.textContent = 'Teste …';
+        AI.post('/ping', {}).then(r => { o.textContent = `Verbunden: ${r.email}, Modell ${r.model}`; }).catch(err => { o.textContent = 'Keine Verbindung: ' + (err.message || err); });
+        break;
+      }
     }
   });
 
@@ -542,6 +842,20 @@
       const mail = c.email ? `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(d.title)}&body=${encodeURIComponent(text)}` : '';
       $('#sout').innerHTML = `<div class="sec"><h3>Nachricht</h3><pre class="out" id="sout-t">${esc(text)}</pre><div class="row"><button class="btn" data-act="copymsg">Text kopieren</button>${navigator.share ? '<button class="btn g sm" data-act="sharemsg">Teilen</button>' : ''}${mail ? `<a class="btn g sm" href="${esc(mail)}">Per E-Mail</a>` : ''}</div>${link.includes('example') ? '<p class="s" style="margin:0">Demo-Link. Mit verbundener Datenbank ist das ein echter Link, der nach Ablauf nicht mehr funktioniert.</p>' : ''}</div>`;
     }
+    else if (f.id === 'cform') { sendCase(); }
+    else if (f.id === 'csf') {
+      const jid = f.dataset.id, j = D().jobs.find(x => x.id === jid); if (!j) return;
+      const m = mById(j.machine_id);
+      T.put('jobs', { id: jid, cause: val('cs-cause'), fix: val('cs-fix'), status: 'Erledigt', closed_at: j.closed_at || today() });
+      if ($('#cs-w').checked && val('cs-title') && $('#cs-body').value.trim()) T.put('wiki', { brand: m.brand, model: m.model, topic: val('cs-topic'), title: val('cs-title'), body: $('#cs-body').value.trim(), source: val('cs-src'), verified: $('#cs-ok').checked, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+      openMach(m.id); toast('Fall abgeschlossen');
+    }
+    else if (f.id === 'rf') { doResearch(f); }
+    else if (f.id === 'rdf') {
+      if (!val('rd-title') || !$('#rd-body').value.trim()) { toast('Titel und Text brauchen Inhalt'); return; }
+      T.put('wiki', { brand: f.dataset.b, model: f.dataset.m, topic: val('rd-topic'), title: val('rd-title'), body: $('#rd-body').value.trim(), source: val('rd-src') || 'Recherche', verified: false, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+      openFolder(f.dataset.b, f.dataset.m); toast('Ins Wiki übernommen, ungeprüft');
+    }
     else if (f.id === 'srcf') {
       const u = val('src-u'); let host = '';
       try { const x = new URL(u); if (x.protocol !== 'https:') throw new Error('x'); host = x.hostname; } catch (_) { fail('src-err', 'Bitte eine vollständige Adresse mit https:// eintragen.'); return; }
@@ -588,6 +902,20 @@
         fillThumbs(mid); toast('Foto gespeichert');
       } catch (err) { toast(!navigator.onLine ? 'Für Fotos braucht es Internet' : 'Foto konnte nicht gespeichert werden'); }
     }
+    else if (el.id === 'cph') {
+      const fl = el.files && el.files[0]; el.value = ''; if (!fl || !CASE.id) return;
+      const j = D().jobs.find(x => x.id === CASE.id); if (!j) return;
+      toast('Foto wird hochgeladen …');
+      try {
+        const img = await shrink(fl);
+        const path = await T.upload('photos', img, 'foto.jpg');
+        const p = T.put('photos', { machine_id: j.machine_id, job_id: j.id, path, source: 'phone', created_at: new Date().toISOString() });
+        CASE.pending.push(p); renderPend(); toast('Foto liegt bereit, schreib dazu, was zu sehen ist');
+      } catch (err) { toast(!navigator.onLine ? 'Für Fotos braucht es Internet' : 'Foto konnte nicht hochgeladen werden'); }
+    }
+    else if (el.dataset && el.dataset.cdoc) { const st = caseSt(CASE.id), o = st.docs.get(el.dataset.cdoc); if (o) o.on = el.checked; const c = $('#ccost'); if (c) c.textContent = caseCost(CASE.id); }
+    else if (el.id === 'c-deep') { caseSt(CASE.id).deep = el.checked; }
+    else if (el.id === 'c-speak') { caseSt(CASE.id).speak = el.checked; }
     else if (el.id === 'ev') {
       EVENT = el.value.trim(); try { localStorage.setItem('tormat.event', EVENT); } catch (x) { /* egal */ }
       renderMesse();
@@ -595,6 +923,10 @@
   });
   $('#q').addEventListener('input', e => { view.q = e.target.value; renderKunden(); });
   $('#wq').addEventListener('input', e => { view.wq = e.target.value; renderWissen(); });
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (el.dataset && el.dataset.cpg && CASE.id) { const o = caseSt(CASE.id).docs.get(el.dataset.cpg); if (o) { o.pages = el.value.trim(); if (o.pages) { o.on = true; const cb = document.querySelector(`[data-cdoc="${CSS.escape(el.dataset.cpg)}"]`); if (cb) cb.checked = true; } } const c = $('#ccost'); if (c) c.textContent = caseCost(CASE.id); }
+  });
   $('#ev').addEventListener('input', e => { EVENT = e.target.value.trim(); try { localStorage.setItem('tormat.event', EVENT); } catch (x) { /* egal */ } $('#evname').textContent = EVENT; });
   dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
   addEventListener('hashchange', () => go(location.hash.slice(1), false));

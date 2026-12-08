@@ -189,3 +189,24 @@ td.x0{width:1%}
 .login form{width:min(420px,100%);background:var(--panel);border-radius:16px;padding:22px;display:grid;gap:14px;box-shadow:0 0 0 6px #e9e7e3,0 20px 60px rgba(0,0,0,.35)}
 .login .wm{color:var(--red)}
 .login .wm span{color:var(--mute);opacity:1}
+
+/* stufe 2: fall mit claude */
+.cset{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px}
+.cset summary{cursor:pointer;font-weight:600;min-height:28px}
+.cdoc{display:grid;grid-template-columns:minmax(0,1fr) 9em;gap:10px;align-items:center}
+@media(max-width:420px){.cdoc{grid-template-columns:minmax(0,1fr)}}
+.msgs{display:grid;gap:10px}
+.msg{max-width:92%;border-radius:12px;padding:10px 12px;display:grid;gap:6px}
+.msg p{margin:0;white-space:pre-wrap}
+.msg.me{justify-self:end;background:#1d1716;color:#fff}
+.msg.me .s{color:#cfc2bd;justify-self:end}
+.msg.ai{justify-self:start;background:var(--paper);color:var(--sink);position:relative;padding-top:16px;box-shadow:0 1px 0 rgba(0,0,0,.2),0 0 0 1px rgba(0,0,0,.07),0 0 14px var(--glow)}
+.msg.ai::before{content:"";position:absolute;left:8px;right:8px;top:6px;height:2px;background:#c8102e}
+.msg.ai .s{color:#6b6461}
+.md p{margin:0 0 6px;white-space:normal}.md ul{margin:0 0 6px;padding-left:20px}.md li{margin:2px 0}
+.mini2{background:none;border:1.5px solid #d1cdc6;border-radius:99px;padding:6px 12px;min-height:36px;font:600 13px var(--fb);color:#4d4441;cursor:pointer}
+.composer{position:sticky;bottom:0;background:var(--panel);padding:10px 0 4px;display:grid;gap:8px;border-top:1px solid var(--line);z-index:1}
+.composer textarea{min-height:64px}
+.msg .thumbs img,.composer .thumbs img{width:72px;height:72px}
+.sh:has(.composer){padding-bottom:0}
+.composer{padding-bottom:calc(12px + env(safe-area-inset-bottom))}

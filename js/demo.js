@@ -12,11 +12,11 @@
     let seed = 20261208;
     const r = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
     const pick = a => a[Math.floor(r() * a.length)];
-    const D = { customers: [], purchases: [], machines: [], jobs: [], docs: [], wiki: [], sources: [], photos: [] };
+    const D = { customers: [], purchases: [], machines: [], jobs: [], docs: [], wiki: [], sources: [], photos: [], case_messages: [] };
     const MODELS = { S: ['M100C', 'KD200', '222', 'LS1', 'LS2', 'LS3'], W: ['1015', '1100', '2000', '2100'], A: ['Model A', 'Model C', 'H-200', 'Continental'], R: ['1448', '1454', 'Tempo II'], N: ['Prestige', 'Consul'] };
     const cust = o => { const c = { id: id(), code: '', first_name: '', last_name: '', company: '', street: '', zip: '', town: '', phone: '', email: '', consent_date: off(-200), consent_source: 'Werkstatt', notes: '', lead: null, ...o }; D.customers.push(c); return c; };
     const mach = (c, brand, model, mods = [], serial) => { const m = { id: id(), customer_id: c.id, brand, model, serial: serial || `${brand}${10000 + Math.floor(r() * 89999)}`, mods, notes: '' }; D.machines.push(m); return m; };
-    const job = (m, o) => D.jobs.push({ id: id(), machine_id: m.id, date: off(0), symptom: '', cause: '', fix: '', status: 'Diagnose', due: null, closed_at: null, ...o });
+    const job = (m, o) => { const j = { id: id(), machine_id: m.id, date: off(0), symptom: '', cause: '', fix: '', status: 'Diagnose', due: null, closed_at: null, ...o }; D.jobs.push(j); return j; };
     const buy = (c, date, item, price) => D.purchases.push({ id: id(), customer_id: c.id, date, item, price });
     const tel = () => `+352 691 555 ${100 + Math.floor(r() * 900)}`;
     let c, m;
@@ -24,7 +24,14 @@
     c = cust({ first_name: 'Marc', last_name: 'Weber', company: 'Café Haff', street: 'Grand-Rue 12', zip: 'L-9240', town: 'Diekirch', phone: '+352 691 555 101', email: 'kontakt@cafe-haff.example', consent_date: off(-410), notes: 'Box steht im Gastraum, Zugang ab 10 Uhr.' });
     buy(c, off(-410), 'Seeburg LS2, restauriert', 4900); buy(c, off(-200), 'Titelstreifen-Set 160', 45);
     m = mach(c, 'S', 'LS2', ['Freispiel-Umbau: zwei Hebelschalter am Latch-Magneten', 'Relais mit Gleichrichter an den Kreditkontakten'], 'LS2-021874');
-    job(m, { date: off(-1), closed_at: off(-1), status: 'Erledigt', symptom: 'Latch-Magnet zieht nicht an, Wahl wird nicht eingeschrieben. Manueller Scan geht, Verstärker läuft.', cause: 'Münzprüfer-Stecker am Münzprüfer abgezogen. Die 24 V AC für die Preiseinheit laufen über die Brücke Pin 6–7 im Münzprüfer, die Credit Unit war stromlos.', fix: 'Stecker eingesteckt, Box läuft wieder. Freispiel-Umbau dokumentiert.' });
+    const ls2 = job(m, { date: off(-1), closed_at: off(-1), status: 'Erledigt', symptom: 'Latch-Magnet zieht nicht an, Wahl wird nicht eingeschrieben. Manueller Scan geht, Verstärker läuft.', cause: 'Münzprüfer-Stecker am Münzprüfer abgezogen. Die 24 V AC für die Preiseinheit laufen über die Brücke Pin 6–7 im Münzprüfer, die Credit Unit war stromlos.', fix: 'Stecker eingesteckt, Box läuft wieder. Freispiel-Umbau dokumentiert.' });
+
+    const say = (role, min, body) => D.case_messages.push({ id: id(), job_id: ls2.id, role, body, photo_ids: [], created_at: off(-1) + 'T08:' + String(min).padStart(2, '0') + ':00' });
+    say('user', 10, 'Seeburg LS2: Der Tastenmagnet zieht nicht an. Alle Elkos sind neu, manueller Scan geht, Verstärker läuft. Es ist ein Freispiel-Umbau drin, normalerweise wird beim zweiten Tastendruck eingeschrieben, das klappt aber auch nicht.');
+    say('assistant', 11, 'Das sieht nach **einem** Fehler aus, nicht nach zwei: Ohne Latch springt die erste Taste zurück, dann kann auch nichts eingeschrieben werden (Manual S. 9–10, Figure 3).\n\nLatch-Magnet und Subtrahier-Kreis teilen sich nur wenig:\n- die 24 V AC aus dem SCC8 über die 15-A-Sicherung\n- den Münzprüfer-Stecker mit der Brücke **Pin 6–7**\n- den Kredit (7U1/7U2) und das Timing-Relais (3U21/3U11)\n\nErste Messung: Anschluss des Latch-Magneten mit dem Draht zum 180-Ω-Widerstand gegen Chassis. Erwartet **etwa 24 V AC** (Manual S. 8, Figure 2).');
+    say('user', 25, 'Die Credit Unit ist wie tot, das Relais zieht gar nicht an. Und der Münzprüfer-Stecker ist am Münzprüfer nicht eingesteckt.');
+    say('assistant', 26, 'Damit ist es sehr wahrscheinlich gefunden: Ohne den Stecker fehlt die Brücke **Pin 6–7**, und die ganze Preiseinheit bekommt keine 24 V. Das erklärt Kredit, Latch und Einschreiben auf einmal.\n\n- Stecker und Kabel kurz ansehen, dann einstecken\n- Box einschalten: Freispiel-Relais zieht an, Lampe „Select Any Single“ leuchtet\n- Eine Wahl machen und schauen, ob der Schlitten losfährt');
+    say('user', 40, 'Läuft wieder. Danke!');
 
     c = cust({ first_name: 'Sandra', last_name: 'Hoffmann', company: 'Brasserie um Eck', street: "Rue de l'Alzette 40", zip: 'L-4011', town: 'Esch-sur-Alzette', phone: '+352 691 555 214', email: 'sandra@um-eck.example', consent_date: off(-700), consent_source: 'Empfehlung' });
     buy(c, off(-700), 'Wurlitzer 1015, Service', 380);
