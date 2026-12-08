@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TORMAT · The Jukebox Cave</title>
+<meta name="description" content="Werkstatt-App von The Jukebox Cave: Kunden, Jukeboxen, Reparaturen, Wissen und Messe-Kontakte.">
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TORMAT">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Barlow:wght@400;500;600;700&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<header class="top">
+  <p class="wm">TORMAT<span id="company">The Jukebox Cave</span></p>
+  <div class="grow"></div>
+  <div class="disp" id="disp"></div>
+  <button class="sync demo" id="sync" data-act="settings" aria-label="Speicherstatus und Einstellungen">Demo</button>
+  <button class="plus" data-act="newcust">+ Kunde</button>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-start" viewBox="0 0 24 24"><path d="M5 21V10a7 7 0 0 1 14 0v11z"/><path d="M9 21v-6h6v6M9 11h6"/></symbol>
+  <symbol id="i-kunden" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="5" rx="1"/><rect x="3" y="14" width="18" height="5" rx="1"/><path d="M7 7.5h10M7 16.5h7"/></symbol>
+  <symbol id="i-boxen" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r=".6"/></symbol>
+  <symbol id="i-wissen" viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h14"/><path d="M8 7h8M8 11h6"/></symbol>
+  <symbol id="i-messe" viewBox="0 0 24 24"><path d="M3 21h18M5 21V11l7-6 7 6v10"/><path d="M9 21v-5h6v5"/></symbol>
+</svg>
+<nav class="keys" aria-label="Bereiche">
+  <button class="key" data-act="go" data-v="start" aria-pressed="true"><svg><use href="#i-start"/></svg>Start<i></i></button>
+  <button class="key" data-act="go" data-v="kunden" aria-pressed="false"><svg><use href="#i-kunden"/></svg>Kunden<i></i></button>
+  <button class="key" data-act="go" data-v="boxen" aria-pressed="false"><svg><use href="#i-boxen"/></svg>Boxen<i></i></button>
+  <button class="key" data-act="go" data-v="wissen" aria-pressed="false"><svg><use href="#i-wissen"/></svg>Wissen<i></i></button>
+  <button class="key" data-act="go" data-v="messe" aria-pressed="false"><svg><use href="#i-messe"/></svg>Messe<i></i></button>
+</nav>
+
+<main>
+<section class="view" id="v-start">
+  <div class="vh"><div><h1>Werkstatt</h1><p class="s" id="today" style="margin:4px 0 0"></p></div></div>
+  <div class="home">
+    <div class="col">
+      <div class="now"><div class="now-in">
+        <h2>Jetzt dran <small id="nowmeta"></small></h2>
+        <div id="nowstrip"></div>
+      </div></div>
+      <div class="ctr" id="ctr"></div>
+      <p class="demo" id="demonote" hidden>Demo-Modus: Alle Kunden und Messen sind erfunden, nichts wird gespeichert. Echt ist nur der LS2-Fall und das Wissen dazu. Sobald Supabase in js/config.js eingetragen ist, arbeitest du mit deinen eigenen Daten.</p>
+    </div>
+    <div class="col">
+      <h2>Offene Einsätze <small id="nopen"></small></h2>
+      <div class="rack" id="openlist"></div>
+      <h2 style="margin-top:10px">Rückrufe <small>nächste 7 Tage</small></h2>
+      <div class="rack" id="calls"></div>
+      <h2 style="margin-top:10px">Zuletzt erledigt</h2>
+      <div class="rack" id="done"></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-kunden" hidden>
+  <div class="vh"><div><h1>Kunden</h1><p class="s" id="kcount" style="margin:4px 0 0"></p></div>
+    <label class="btn g sm" for="imp">CSV-Import<input id="imp" type="file" accept=".csv,text/csv,text/plain" hidden></label>
+  </div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Name, Ort, Modell oder Wahl-Code wie W3" autocomplete="off" aria-label="Kunden suchen">
+    <div class="chips" id="kf">
+      <button class="chip" data-act="kf" data-f="alle" aria-pressed="true">Alle</button>
+      <button class="chip" data-act="kf" data-f="offen" aria-pressed="false">Einsatz offen</button>
+      <button class="chip" data-act="kf" data-f="lead" aria-pressed="false">Interessenten</button>
+    </div>
+  </div>
+  <div class="kcols" id="klist"></div>
+</section>
+
+<section class="view" id="v-boxen" hidden>
+  <div class="vh"><div><h1>Jukeboxen</h1><p class="s" id="mcount" style="margin:4px 0 0"></p></div></div>
+  <div class="chips" id="mf" style="margin-bottom:14px"></div>
+  <div class="mlist" id="mlist"></div>
+</section>
+
+<section class="view" id="v-wissen" hidden>
+  <div class="vh"><h1>Wissen</h1>
+    <div class="row">
+      <button class="btn g sm" data-act="newwiki">+ Eintrag</button>
+      <label class="btn g sm" for="up">PDF hinzufügen<input id="up" type="file" accept="application/pdf,image/*" hidden></label>
+    </div>
+  </div>
+  <input id="wq" type="search" placeholder="Thema suchen, z. B. Kreditwerk, Latch oder Strobe" autocomplete="off" aria-label="Wissen durchsuchen" style="margin-bottom:12px">
+  <div class="wres" id="wres" hidden></div>
+  <div id="wseed"></div>
+  <div class="chips" id="df" style="margin-bottom:14px"></div>
+  <div class="fgrid" id="folders"></div>
+  <div class="wtwo">
+    <div class="panel" style="display:grid;gap:10px">
+      <h2>Deine Quellen</h2>
+      <p style="margin:0">Foren und Seiten, in denen Claude in Stufe 2 für dich suchen und lesen darf. Was dort gefunden wird, landet zusammengefasst und mit Link im Wiki, markiert als ungeprüft.</p>
+      <div id="srcs"></div>
+      <form class="row" id="srcf"><input id="src-u" type="url" inputmode="url" placeholder="https://…" autocomplete="off" style="flex:1 1 14em" aria-label="Adresse der Quelle"><button class="btn g sm" type="submit">Hinzufügen</button></form>
+      <p class="err" id="src-err" hidden></p>
+    </div>
+    <div class="hint"><b>Kommt mit Stufe 2</b>Recherche auf Zuruf, Manual-Suche mit deiner Freigabe und Fälle mit Fotos von Handy und Meta-Brille. Dafür kommt ein Cloudflare Worker dazu, der den Claude-Schlüssel sicher hält.</div>
+  </div>
+</section>
+
+<section class="view" id="v-messe" hidden>
+  <div class="vh"><h1>Messe-Modus</h1><p class="s" style="margin:0">Funktioniert auch ohne Empfang</p></div>
+  <div class="messe">
+    <form class="panel lf" id="lf" novalidate>
+      <div class="evrow">
+        <label class="f">Messe<input id="ev" autocomplete="off" placeholder="Name der Messe"></label>
+        <div class="lc"><span id="lcount">0</span><small>heute erfasst</small></div>
+      </div>
+      <label class="f">Name *<input id="l-name" autocomplete="off" placeholder="Vor- und Nachname"></label>
+      <div class="two">
+        <label class="f">Telefon<input id="l-tel" type="tel" inputmode="tel" autocomplete="off"></label>
+        <label class="f">E-Mail<input id="l-mail" type="email" inputmode="email" autocomplete="off"></label>
+      </div>
+      <label class="f">Ort<input id="l-town" autocomplete="off"></label>
+      <fieldset><legend>Interesse</legend><div class="chips" id="l-int"></div></fieldset>
+      <fieldset><legend>Marke</legend><div class="chips" id="l-br"></div></fieldset>
+      <label class="f">Was sucht er, was ist kaputt?<textarea id="l-note" placeholder="z. B. Seeburg 222, Verstärker ohne Ton"></textarea></label>
+      <label class="f">Rückruf bis<input id="l-due" type="date"></label>
+      <label class="ok"><input type="checkbox" id="l-ok"><span>Einverstanden, dass ich die Angaben speichere und mich melde.</span></label>
+      <p class="err" id="l-err" hidden></p>
+      <button class="btn" type="submit">Eintragen</button>
+    </form>
+    <div class="col">
+      <h2>Heute erfasst <small id="evname"></small></h2>
+      <div class="rack" id="leads"></div>
+      <button class="btn" data-act="pdf">Tagesbericht als PDF</button>
+      <p class="s" style="margin:0">Das PDF listet alle Kontakte dieser Messe von heute, mit Interesse, Notiz und Rückruftermin. Auf dem iPhone öffnet sich das Teilen-Menü.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="foot"><b id="fcompany">The Jukebox Cave</b><span id="credit">Built by Frank G – Certified IBM AI Developer</span><button data-act="settings">Daten und Sicherung</button></footer>
+</main>
+
+<dialog id="sheet"><div class="sh" id="sh"></div></dialog>
+<div id="toast" role="status" aria-live="polite"><span id="tmsg"></span><button id="tbtn" hidden>Rückgängig</button></div>
+
+<div class="login" id="login" hidden>
+  <form id="lg" novalidate>
+    <p class="wm">TORMAT<span>The Jukebox Cave</span></p>
+    <label class="f">E-Mail<input id="lg-mail" type="email" autocomplete="username" inputmode="email"></label>
+    <label class="f">Passwort<input id="lg-pw" type="password" autocomplete="current-password"></label>
+    <p class="err" id="lg-err" hidden></p>
+    <button class="btn" type="submit">Anmelden</button>
+  </form>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
