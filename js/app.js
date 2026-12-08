@@ -57,14 +57,19 @@
   const sortC = (a, b) => (a.last_name || '').localeCompare(b.last_name || '', 'de') || (a.first_name || '').localeCompare(b.first_name || '', 'de');
   const hasOpen = c => mOf(c.id).some(m => jOf(m.id).some(j => j.status !== 'Erledigt'));
   const col = c => { const m = mOf(c.id)[0]; return m ? br(m.brand).c : c.lead ? '#1b49c9' : '#6b6461'; };
-  const sub = c => { const ms = mOf(c.id); const t = ms.length ? ms.map(m => `${br(m.brand).n} ${m.model}`).join(', ') : c.lead ? `Interessent: ${(c.lead.interest || []).join(', ') || 'offen'}` : 'noch keine Jukebox'; return [c.town, t].filter(Boolean).join(' · '); };
+  const sub = c => { const ms = mOf(c.id); const t = ms.length ? ms.map(mname).join(', ') : c.lead ? `Interessent: ${(c.lead.interest || []).join(', ') || 'offen'}` : 'noch keine Jukebox'; return [c.town, t].filter(Boolean).join(' · '); };
   const stc = s => `<span class="st ${STC[s] || 'n'}">${esc(s)}</span>`;
   const disc = (b, sz) => `<span class="disc" style="--c:${br(b).c}${sz ? `;--sz:${sz}px` : ''}" aria-hidden="true"></span>`;
+  const mname = m => `${br(m.brand).n} ${m.model}${m.year ? ' · ' + m.year : ''}`;
+  const YR = /^(.*\S)\s*[,(]?\s*((?:19[2-9]|20[0-4])\d)\)?\s*$/;
+  function splitYear(model) { const x = String(model || '').match(YR); if (!x) return null; const mo = x[1].replace(/[\s,(–-]+$/, '').trim(); return mo ? { model: mo, year: +x[2] } : null; }
+  const yearsOf = (b, m) => [...new Set(D().machines.filter(y => y.brand === b && y.model === m && y.year).map(y => y.year))].sort();
   const brandOpts = sel => Object.keys(BR).map(b => `<option value="${b}" ${b === sel ? 'selected' : ''}>${br(b).n}</option>`).join('');
   const modelList = () => `<datalist id="models">${[...new Set([...Object.values(BR).flatMap(x => x.m), ...D().machines.map(m => m.model)])].map(m => `<option value="${esc(m)}">`).join('')}</datalist>`;
 
   // ---------- Ansicht-Zustand ----------
-  const view = { v: 'start', kf: 'alle', q: '', mb: '', db: '', wq: '' };
+  const view = { v: 'start', kf: 'alle', q: '', mb: '', db: '', wq: '', ms: 'brand' };
+  const FOLD = { b: '', m: '', q: '' };
   let EVENT = '';
   try { EVENT = localStorage.getItem('tormat.event') || ''; } catch (e) { /* egal */ }
 
@@ -77,7 +82,7 @@
     const m = mById(j.machine_id); if (!m) return '';
     const c = cSafe(m.customer_id);
     const due = j.due && j.status !== 'Erledigt' ? ` · bis ${ds(j.due)}` : '';
-    return `<button class="strip${big ? ' big' : ''}" style="--sc:${br(m.brand).c}" data-act="mach" data-id="${esc(m.id)}"><span class="code">${esc(c.code)}</span><span><b>${esc(br(m.brand).n + ' ' + m.model)}</b><span class="l2">${esc(j.symptom)}</span><span class="l2">${esc([name(c), c.town].filter(Boolean).join(', ') + due)}</span></span>${stc(j.status)}</button>`;
+    return `<button class="strip${big ? ' big' : ''}" style="--sc:${br(m.brand).c}" data-act="mach" data-id="${esc(m.id)}"><span class="code">${esc(c.code)}</span><span><b>${esc(mname(m))}</b><span class="l2">${esc(j.symptom)}</span><span class="l2">${esc([name(c), c.town].filter(Boolean).join(', ') + due)}</span></span>${stc(j.status)}</button>`;
   }
 
   // ---------- Start ----------
@@ -112,7 +117,7 @@
       if (view.kf === 'lead' && !(c.lead && !c.lead.done)) return false;
       if (!q) return true;
       if ((c.code || '').toLowerCase() === q) return true;
-      return [name(c), person(c), c.town, c.code, c.phone, c.email, ...mOf(c.id).map(m => br(m.brand).n + ' ' + m.model + ' ' + (m.serial || ''))].join(' ').toLowerCase().includes(q);
+      return [name(c), person(c), c.town, c.code, c.phone, c.email, ...mOf(c.id).map(m => br(m.brand).n + ' ' + m.model + ' ' + (m.serial || '') + ' ' + (m.year || ''))].join(' ').toLowerCase().includes(q);
     }).sort(sortC);
     $('#kcount').textContent = `${L.length} von ${D().customers.length}`;
     let last = '', h = '';
@@ -127,9 +132,10 @@
   function lastState(m) { const j = jOf(m.id)[0]; return j && j.status !== 'Erledigt' ? stc(j.status) : '<span class="st e">läuft</span>'; }
   function renderBoxen() {
     brandChips($('#mf'), 'mb', b => D().machines.filter(m => m.brand === b).length);
-    const L = D().machines.filter(m => !view.mb || m.brand === view.mb).sort((a, b) => a.brand.localeCompare(b.brand) || a.model.localeCompare(b.model, 'de', { numeric: true }));
+    const L = D().machines.filter(m => !view.mb || m.brand === view.mb).sort((a, b) => (view.ms === 'year' ? (a.year || 9999) - (b.year || 9999) : 0) || a.brand.localeCompare(b.brand) || a.model.localeCompare(b.model, 'de', { numeric: true }) || (a.year || 0) - (b.year || 0));
+    $$('#msort .chip').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.s === view.ms)));
     $('#mcount').textContent = pl(L.length, 'Jukebox', 'Jukeboxen');
-    $('#mlist').innerHTML = L.map(m => { const c = cSafe(m.customer_id); return `<button class="mrow" data-act="mach" data-id="${esc(m.id)}">${disc(m.brand)}<span><b>${esc(br(m.brand).n + ' ' + m.model)}</b><span class="s">${esc(c.code + ' · ' + name(c) + (c.town ? ', ' + c.town : ''))}</span></span>${lastState(m)}</button>`; }).join('') || '<div class="empty">Noch keine Jukebox erfasst. Du legst sie beim Kunden an.</div>';
+    $('#mlist').innerHTML = L.map(m => { const c = cSafe(m.customer_id); return `<button class="mrow" data-act="mach" data-id="${esc(m.id)}">${disc(m.brand)}<span><b>${esc(mname(m))}</b><span class="s">${esc(c.code + ' · ' + name(c) + (c.town ? ', ' + c.town : ''))}</span></span>${lastState(m)}</button>`; }).join('') || '<div class="empty">Noch keine Jukebox erfasst. Du legst sie beim Kunden an.</div>';
   }
 
   // ---------- Wissen ----------
@@ -143,7 +149,24 @@
     return [...M.values()].sort((a, b) => (wikiOf(b.b, b.m).length - wikiOf(a.b, a.m).length) || a.b.localeCompare(b.b) || a.m.localeCompare(b.m, 'de', { numeric: true }));
   }
   const docRow = d => `<div class="mrow static">${disc(d.brand, 32)}<span><b style="font-size:18px">${esc(d.title)}</b><span class="s">${esc([d.type, d.pages ? d.pages + ' S.' : '', size(d.size_bytes), d.note].filter(Boolean).join(' · '))}</span></span><span class="row" style="gap:6px;flex-wrap:nowrap">${d.path ? `<button class="btn g sm" data-act="opendoc" data-id="${esc(d.id)}">Öffnen</button>` : ''}<button class="btn g sm" data-act="send" data-doc="${esc(d.id)}">Senden</button></span></div>`;
-  const wikiCard = (w, showFolder) => `<article class="wk"><div class="evh"><span class="wst ${w.verified ? 'ok' : 'no'}">${w.verified ? 'geprüft' : 'ungeprüft'}</span>${w.topic ? `<span class="tag" style="margin:0">${esc(w.topic)}</span>` : ''}${showFolder ? `<button class="chip sm" data-act="fold" data-b="${esc(w.brand)}" data-m="${esc(w.model)}">${disc(w.brand, 20)}${esc(br(w.brand).n + ' ' + w.model)}</button>` : ''}<span class="grow"></span><button class="btn g sm" data-act="editwiki" data-id="${esc(w.id)}">Bearbeiten</button></div><h4>${esc(w.title)}</h4><p>${esc(w.body)}</p>${w.source || w.created_at ? `<p class="src">${w.source ? 'Quelle: ' + esc(w.source) : ''}${w.source && w.created_at ? ' · ' : ''}${w.created_at ? esc(de(String(w.created_at).slice(0, 10))) : ''}</p>` : ''}</article>`;
+  const wikiCard = (w, showFolder, compact) => {
+    const head = `<div class="evh"><span class="wst ${w.verified ? 'ok' : 'no'}">${w.verified ? 'geprüft' : 'ungeprüft'}</span>${w.topic && !compact ? `<span class="tag" style="margin:0">${esc(w.topic)}</span>` : ''}${showFolder ? `<button class="chip sm" data-act="fold" data-b="${esc(w.brand)}" data-m="${esc(w.model)}">${disc(w.brand, 20)}${esc(br(w.brand).n + ' ' + w.model)}</button>` : ''}</div>`;
+    const src = w.source || w.created_at ? `<p class="src">${w.source ? 'Quelle: ' + esc(w.source) : ''}${w.source && w.created_at ? ' · ' : ''}${w.created_at ? esc(de(String(w.created_at).slice(0, 10))) : ''}</p>` : '';
+    const acts = `<div class="row">${w.verified ? '' : `<button class="btn g sm" data-act="confirmwiki" data-id="${esc(w.id)}">An der Box bestätigt</button>`}<button class="btn g sm" data-act="editwiki" data-id="${esc(w.id)}">Bearbeiten</button></div>`;
+    return compact ? `<details class="wk wkd"><summary>${head}<h4>${esc(w.title)}</h4></summary><p>${esc(w.body)}</p>${src}${acts}</details>` : `<article class="wk">${head}<h4>${esc(w.title)}</h4><p>${esc(w.body)}</p>${src}${acts}</article>`;
+  };
+  function wikiGroups(b, m) {
+    const q = FOLD.q.trim().toLowerCase();
+    const all = wikiOf(b, m);
+    const W = all.filter(w => !q || [w.title, w.body, w.topic, w.source].join(' ').toLowerCase().includes(q))
+      .sort((x, y) => (Number(!!y.verified) - Number(!!x.verified)) || String(y.updated_at || y.created_at || '').localeCompare(String(x.updated_at || x.created_at || '')));
+    if (!W.length) return all.length ? '<div class="empty">Kein Eintrag passt zur Suche.</div>' : '<div class="empty">Noch kein Eintrag. Schreib auf, was du an dieser Box gelernt hast.</div>';
+    if (all.length <= 4) return `<div class="rack">${W.map(w => wikiCard(w, false)).join('')}</div>`;
+    const groups = new Map();
+    for (const w of W) { const t = w.topic || 'Sonstiges'; if (!groups.has(t)) groups.set(t, []); groups.get(t).push(w); }
+    const rank = t => { const i = TOPICS.indexOf(t); return i < 0 ? 98 : i; };
+    return [...groups.keys()].sort((a, c) => rank(a) - rank(c) || a.localeCompare(c)).map(t => { const g = groups.get(t), v = g.filter(w => w.verified).length; return `<details class="wgrp"${q ? ' open' : ''}><summary><b>${esc(t)}</b> <span class="s">${esc(pl(g.length, 'Eintrag', 'Einträge'))}${v ? ' · ' + v + ' geprüft' : ''}</span></summary><div class="rack">${g.map(w => wikiCard(w, false, true)).join('')}</div></details>`; }).join('');
+  }
   function renderWissen() {
     const all = allFolders();
     brandChips($('#df'), 'db', b => all.filter(f => f.b === b).length);
@@ -151,7 +174,8 @@
     $('#folders').innerHTML = F.map(f => {
       const w = wikiOf(f.b, f.m).length, d = docsOf(f.b, f.m).length, c = casesOf(f.b, f.m).length, x = D().machines.filter(y => y.brand === f.b && y.model === f.m).length;
       const parts = [[d, 'Dokument', 'Dokumente'], [w, 'Wiki-Eintrag', 'Wiki-Einträge'], [c, 'Fall', 'Fälle'], [x, 'Box', 'Boxen']].filter(z => z[0]).map(z => pl(...z));
-      return `<button class="mrow" data-act="fold" data-b="${esc(f.b)}" data-m="${esc(f.m)}">${disc(f.b)}<span><b>${esc(br(f.b).n + ' ' + f.m)}</b><span class="s">${esc(parts.join(' · ') || 'leer')}</span></span>${w ? '<span class="st e">Wiki</span>' : ''}</button>`;
+      const ys = yearsOf(f.b, f.m);
+      return `<button class="mrow" data-act="fold" data-b="${esc(f.b)}" data-m="${esc(f.m)}">${disc(f.b)}<span><b>${esc(br(f.b).n + ' ' + f.m)}</b><span class="s">${esc((parts.join(' · ') || 'leer') + (ys.length ? ' · ' + ys.join(', ') : ''))}</span></span>${w ? '<span class="st e">Wiki</span>' : ''}</button>`;
     }).join('') || '<div class="empty">Noch keine Ordner. Sie entstehen automatisch, sobald du Jukeboxen, Dokumente oder Wiki-Einträge anlegst.</div>';
     const hasLS2 = D().wiki.some(w => w.brand === 'S' && w.model === 'LS2');
     $('#wseed').innerHTML = hasLS2 || T.mode === 'demo' ? '' : `<div class="hint" style="margin-bottom:14px"><b>Startwissen laden</b>Vier Einträge zur Seeburg LS2 aus deinem Fall vom Dezember und dem Service Manual, drei davon geprüft.<div class="row" style="margin-top:10px"><button class="btn g sm" data-act="seedwiki">LS2-Wissen übernehmen</button></div></div>`;
@@ -235,7 +259,7 @@
     const addr = [c.street, [c.zip, c.town].filter(Boolean).join(' ')].filter(Boolean).join(', ');
     const contact = `<dl class="kv">${c.company && person(c) ? `<dt>Kontakt</dt><dd>${esc(person(c))}</dd>` : ''}<dt>Adresse</dt><dd>${esc(addr || '–')}</dd><dt>Telefon</dt><dd>${c.phone ? `<a href="tel:${esc(c.phone.replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a>` : '–'}</dd><dt>E-Mail</dt><dd>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '–'}</dd></dl>`;
     const lead = c.lead ? `<div class="sec"><div class="sech"><h3>Interesse</h3>${c.lead.done ? '<span class="st e">Rückruf erledigt</span>' : `<button class="btn g sm" data-act="leaddone" data-id="${esc(c.id)}">Rückruf erledigt</button>`}</div><div>${(c.lead.interest || []).map(i => `<span class="tag">${esc(i)}</span>`).join('')}${(c.lead.brands || []).map(b => `<span class="tag">${esc(br(b).n)}</span>`).join('')}</div>${c.lead.note ? `<p style="margin:0">${esc(c.lead.note)}</p>` : ''}<p class="s" style="margin:0">${esc(`${c.lead.event || 'Messe'}, ${de(c.lead.date)}${c.lead.due ? ` · Rückruf bis ${ds(c.lead.due)}` : ''}`)}</p></div>` : '';
-    const mach = `<div class="sec"><div class="sech"><h3>Jukeboxen</h3><button class="btn g sm" data-act="newmach" data-id="${esc(c.id)}">+ Jukebox</button></div>${ms.map(m => `<button class="mrow" data-act="mach" data-id="${esc(m.id)}">${disc(m.brand)}<span><b>${esc(br(m.brand).n + ' ' + m.model)}</b><span class="s">${esc(m.serial ? 'S/N ' + m.serial : 'ohne Seriennummer')}</span></span>${lastState(m)}</button>`).join('') || '<div class="empty">Noch keine Jukebox.</div>'}</div>`;
+    const mach = `<div class="sec"><div class="sech"><h3>Jukeboxen</h3><button class="btn g sm" data-act="newmach" data-id="${esc(c.id)}">+ Jukebox</button></div>${ms.map(m => `<button class="mrow" data-act="mach" data-id="${esc(m.id)}">${disc(m.brand)}<span><b>${esc(mname(m))}</b><span class="s">${esc(m.serial ? 'S/N ' + m.serial : 'ohne Seriennummer')}</span></span>${lastState(m)}</button>`).join('') || '<div class="empty">Noch keine Jukebox.</div>'}</div>`;
     const buy = `<div class="sec"><div class="sech"><h3>Gekauft</h3><button class="btn g sm" data-act="newbuy" data-id="${esc(c.id)}">+ Kauf</button></div>${buys.length ? `<div class="scroll"><table>${buys.map(b => `<tr><td class="d">${esc(de(b.date))}</td><td>${esc(b.item)}</td><td class="n">${b.price != null && b.price !== '' ? esc(eur(b.price)) : ''}</td><td class="x0"><button class="mini" data-act="delbuy" data-id="${esc(b.id)}" aria-label="Kauf löschen">×</button></td></tr>`).join('')}</table></div>` : '<div class="empty">Noch nichts gekauft.</div>'}</div>`;
     const notes = c.notes ? `<div class="sec"><h3>Notiz</h3><p style="margin:0;white-space:pre-wrap">${esc(c.notes)}</p></div>` : '';
     const rg = `<div class="rgpd"><p style="margin:0"><b>Datenschutz</b><br><span class="s" style="font-size:15px">Einwilligung am ${esc(de(c.consent_date))}${c.consent_source ? ' (' + esc(c.consent_source) + ')' : ''}. Gespeichert sind Kontakt, Jukeboxen, Käufe und Einsätze.</span></p><div class="row"><button class="btn g sm" data-act="export" data-id="${esc(c.id)}">Daten kopieren</button><button class="btn g sm warn" data-act="delcust" data-id="${esc(c.id)}">Kunde löschen</button></div><div id="delc" hidden></div></div>`;
@@ -247,7 +271,7 @@
   }
   function machForm(cid, mid) {
     const m = mid ? mById(mid) : null;
-    sheet(title(m ? 'Jukebox bearbeiten' : 'Neue Jukebox') + modelList() + `<form class="lf" id="mfm" data-cid="${esc(cid)}" data-id="${esc(mid || '')}" novalidate><div class="two"><label class="f">Marke<select id="mf-b">${brandOpts(m ? m.brand : 'S')}</select></label><label class="f">Modell *<input id="mf-m" list="models" value="${esc(m ? m.model : '')}" autocomplete="off" placeholder="z. B. LS2"></label></div><label class="f">Seriennummer<input id="mf-sn" value="${esc(m ? m.serial || '' : '')}" autocomplete="off"></label><label class="f">Umbauten, eine pro Zeile<textarea id="mf-mods" placeholder="z. B. Freispiel-Umbau">${esc(m ? (m.mods || []).join('\n') : '')}</textarea></label><label class="f">Notiz<textarea id="mf-notes">${esc(m ? m.notes || '' : '')}</textarea></label><p class="err" id="mf-err" hidden></p><button class="btn" type="submit">${m ? 'Speichern' : 'Jukebox anlegen'}</button>${m ? `<div id="delm"><button class="btn g sm warn" type="button" data-act="delmach" data-id="${esc(m.id)}">Jukebox löschen</button></div>` : ''}</form>`);
+    sheet(title(m ? 'Jukebox bearbeiten' : 'Neue Jukebox') + modelList() + `<form class="lf" id="mfm" data-cid="${esc(cid)}" data-id="${esc(mid || '')}" novalidate><div class="two"><label class="f">Marke<select id="mf-b">${brandOpts(m ? m.brand : 'S')}</select></label><label class="f">Modell *<input id="mf-m" list="models" value="${esc(m ? m.model : '')}" autocomplete="off" placeholder="z. B. LS2"></label></div><div class="two"><label class="f">Seriennummer<input id="mf-sn" value="${esc(m ? m.serial || '' : '')}" autocomplete="off"></label><label class="f">Baujahr<input id="mf-y" inputmode="numeric" value="${esc(m && m.year ? m.year : '')}" placeholder="z. B. 1960" autocomplete="off"></label></div>${T.missing.has('machines.year') ? '<p class="err">Das Baujahr wird erst gespeichert, wenn supabase/update3.sql in Supabase ausgeführt ist.</p>' : ''}<label class="f">Umbauten, eine pro Zeile<textarea id="mf-mods" placeholder="z. B. Freispiel-Umbau">${esc(m ? (m.mods || []).join('\n') : '')}</textarea></label><label class="f">Notiz<textarea id="mf-notes">${esc(m ? m.notes || '' : '')}</textarea></label><p class="err" id="mf-err" hidden></p><button class="btn" type="submit">${m ? 'Speichern' : 'Jukebox anlegen'}</button>${m ? `<div id="delm"><button class="btn g sm warn" type="button" data-act="delmach" data-id="${esc(m.id)}">Jukebox löschen</button></div>` : ''}</form>`);
   }
   function buyForm(cid) {
     sheet(title('Kauf eintragen') + `<form class="lf" id="bfm" data-cid="${esc(cid)}" novalidate><label class="f">Was *<input id="bf-item" autocomplete="off" placeholder="z. B. Seeburg LS2, restauriert"></label><div class="two"><label class="f">Datum<input id="bf-date" type="date" value="${today()}"></label><label class="f">Preis in €<input id="bf-price" inputmode="decimal" autocomplete="off" placeholder="z. B. 4900"></label></div><p class="err" id="bf-err" hidden></p><button class="btn" type="submit">Eintragen</button></form>`);
@@ -269,7 +293,7 @@
     const m = mById(id); if (!m) return;
     const c = cSafe(m.customer_id), js = jOf(m.id), docs = docsOf(m.brand, m.model);
     const tl = js.map(j => `<div class="ev ${j.status !== 'Erledigt' ? 'open' : ''}"><div class="evh"><b style="font-family:var(--fd);font-size:19px">${esc(de(j.date))}</b>${stc(j.status)}${j.due && j.status !== 'Erledigt' ? `<span class="s">bis ${esc(ds(j.due))}</span>` : ''}<span class="grow"></span><button class="btn g sm" data-act="editjob" data-id="${esc(j.id)}">Bearbeiten</button></div><p><b>Symptom:</b> ${esc(j.symptom)}</p>${j.cause ? `<p><b>Ursache:</b> ${esc(j.cause)}</p>` : ''}${j.fix ? `<p><b>Lösung:</b> ${esc(j.fix)}</p>` : ''}${(() => { const n = D().case_messages.filter(x => x.job_id === j.id).length; return j.status !== 'Erledigt' ? `<div class="row"><button class="btn sm" data-act="case" data-id="${esc(j.id)}">${n ? 'Fall mit Claude öffnen' : 'Fall mit Claude starten'}</button></div>` : n ? `<div class="row"><button class="btn g sm" data-act="case" data-id="${esc(j.id)}">Verlauf ansehen</button></div>` : ''; })()}</div>`).join('') || '<div class="empty">Noch kein Einsatz.</div>';
-    sheet(head(`<div style="display:flex;gap:14px;align-items:center">${disc(m.brand, 64)}<div><h2 style="font-size:32px">${esc(br(m.brand).n + ' ' + m.model)}</h2><p class="s" style="margin:2px 0 0">${esc(m.serial ? 'S/N ' + m.serial : 'ohne Seriennummer')}</p></div></div>`) +
+    sheet(head(`<div style="display:flex;gap:14px;align-items:center">${disc(m.brand, 64)}<div><h2 style="font-size:32px">${esc(br(m.brand).n + ' ' + m.model)}</h2><p class="s" style="margin:2px 0 0">${esc([m.year ? 'Baujahr ' + m.year : '', m.serial ? 'S/N ' + m.serial : 'ohne Seriennummer'].filter(Boolean).join(' · '))}</p></div></div>`) +
       `<button class="strip" style="--sc:${br(m.brand).c}" data-act="cust" data-id="${esc(c.id)}"><span class="code">${esc(c.code)}</span><span><b>${esc(name(c))}</b><span class="l2">${esc(c.town || '')}</span></span></button>` +
       `<div class="row"><button class="btn g sm" data-act="editmach" data-id="${esc(m.id)}">Bearbeiten</button><button class="btn g sm" data-act="fold" data-b="${esc(m.brand)}" data-m="${esc(m.model)}">Ordner ${esc(br(m.brand).n + ' ' + m.model)}</button></div>` +
       ((m.mods || []).length ? `<div class="sec"><h3>Umbauten</h3><div>${m.mods.map(x => `<span class="tag">${esc(x)}</span>`).join('')}</div></div>` : '') +
@@ -288,9 +312,11 @@
 
   // Wissen
   function openFolder(b, m) {
+    if (FOLD.b !== b || FOLD.m !== m) FOLD.q = '';
+    FOLD.b = b; FOLD.m = m;
     const W = wikiOf(b, m), Dd = docsOf(b, m), C = casesOf(b, m), X = D().machines.filter(y => y.brand === b && y.model === m);
-    sheet(head(`<div style="display:flex;gap:14px;align-items:center">${disc(b, 64)}<div><h2 style="font-size:32px">${esc(br(b).n + ' ' + m)}</h2><p class="s" style="margin:2px 0 0">${esc(pl(X.length, 'Box', 'Boxen'))} bei Kunden</p></div></div>`) +
-      `<div class="sec"><div class="sech"><h3>Wiki</h3><button class="btn g sm" data-act="newwiki" data-b="${esc(b)}" data-m="${esc(m)}">+ Eintrag</button></div>${W.map(w => wikiCard(w, false)).join('') || '<div class="empty">Noch kein Eintrag. Schreib auf, was du an dieser Box gelernt hast.</div>'}${AI.ready() ? `<form class="lf panel" id="rf" data-b="${esc(b)}" data-m="${esc(m)}"><h3 style="font-size:22px">Claude recherchieren lassen</h3><label class="f">Was soll Claude herausfinden?<textarea id="r-q" placeholder="z. B. Typische Ursachen, wenn der Tormat nicht einschreibt"></textarea></label><label class="ok"><input type="checkbox" id="r-own" ${D().sources.length ? 'checked' : 'disabled'}><span>Nur in meinen Quellen suchen (${D().sources.length})</span></label><button class="btn" type="submit">Recherchieren</button></form><div id="rout"></div>` : `<div class="hint"><b>Recherchieren lassen</b>Mit verbundenem Claude-Worker sagst du hier zum Beispiel „Recherchiere Auto-Speed bei der ${esc(m)}“. Claude sucht in deinen Quellen und legt einen Eintrag an, als ungeprüft markiert, bis du ihn an der Box bestätigst.</div>`}</div>` +
+    sheet(head(`<div style="display:flex;gap:14px;align-items:center">${disc(b, 64)}<div><h2 style="font-size:32px">${esc(br(b).n + ' ' + m)}</h2><p class="s" style="margin:2px 0 0">${esc(pl(X.length, 'Box', 'Boxen'))} bei Kunden${yearsOf(b, m).length ? ' · Baujahr ' + esc(yearsOf(b, m).join(', ')) : ''}</p></div></div>`) +
+      `<div class="sec"><div class="sech"><h3>Wiki</h3><div class="row">${AI.ready() && W.length >= 2 ? `<button class="btn g sm" data-act="tidy" data-b="${esc(b)}" data-m="${esc(m)}">Aufräumen</button>` : ''}<button class="btn g sm" data-act="newwiki" data-b="${esc(b)}" data-m="${esc(m)}">+ Eintrag</button></div></div>${W.length > 5 ? `<input id="fq" type="search" value="${esc(FOLD.q)}" placeholder="Im Wiki dieses Modells suchen" autocomplete="off" aria-label="Wiki dieses Modells durchsuchen">` : ''}<div id="tout"></div><div id="fwiki">${wikiGroups(b, m)}</div>${AI.ready() ? `<form class="lf panel" id="rf" data-b="${esc(b)}" data-m="${esc(m)}"><h3 style="font-size:22px">Claude recherchieren lassen</h3><label class="f">Was soll Claude herausfinden?<textarea id="r-q" placeholder="z. B. Typische Ursachen, wenn der Tormat nicht einschreibt"></textarea></label><label class="ok"><input type="checkbox" id="r-own" ${D().sources.length ? 'checked' : 'disabled'}><span>Nur in meinen Quellen suchen (${D().sources.length})</span></label><button class="btn" type="submit">Recherchieren</button></form><div id="rout"></div>` : `<div class="hint"><b>Recherchieren lassen</b>Mit verbundenem Claude-Worker sagst du hier zum Beispiel „Recherchiere Auto-Speed bei der ${esc(m)}“. Claude sucht in deinen Quellen und legt einen Eintrag an, als ungeprüft markiert, bis du ihn an der Box bestätigst.</div>`}</div>` +
       `<div class="sec"><div class="sech"><h3>Dokumente</h3><label class="btn g sm">PDF hinzufügen<input type="file" accept="application/pdf,image/*" class="upf" data-b="${esc(b)}" data-m="${esc(m)}" hidden></label></div>${Dd.map(docRow).join('') || '<div class="empty">Noch kein Dokument in diesem Ordner.</div>'}${AI.ready() ? `<div class="row"><button class="btn g sm" data-act="mansearch" data-b="${esc(b)}" data-m="${esc(m)}">Manual online suchen</button></div><div class="sec" id="mout"></div>` : `<div class="hint"><b>Manual fehlt?</b>Mit verbundenem Claude-Worker sucht Claude online und zeigt dir die Treffer mit Quelle, Variante und ob frei oder zu kaufen. Erst nach deinem Übernehmen landet die Datei hier.</div>`}</div>` +
       `<div class="sec"><h3>Fälle</h3><div class="tl">${C.map(j => { const x = mById(j.machine_id), c = cSafe(x.customer_id); return `<div class="ev ${j.status !== 'Erledigt' ? 'open' : ''}"><div class="evh"><b style="font-family:var(--fd);font-size:19px">${esc(de(j.date))}</b>${stc(j.status)}<button class="chip sm" data-act="mach" data-id="${esc(x.id)}">${esc(c.code + (x.serial ? ' · ' + x.serial : ''))}</button></div><p><b>Symptom:</b> ${esc(j.symptom)}</p>${j.cause ? `<p><b>Ursache:</b> ${esc(j.cause)}</p>` : ''}${j.fix ? `<p><b>Lösung:</b> ${esc(j.fix)}</p>` : ''}</div>`; }).join('') || '<div class="empty">Noch kein Fall zu diesem Modell.</div>'}</div></div>`);
   }
@@ -326,9 +352,12 @@
       (live ? `<div class="panel" style="display:grid;gap:8px"><p style="margin:0"><b>Angemeldet</b> als ${esc(T.email() || '…')}</p><p class="s" style="margin:0;font-size:15px">${s.lastSync ? 'Zuletzt abgeglichen ' + esc(s.lastSync.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })) : 'Noch nicht abgeglichen'} · ${s.pending ? esc(pl(s.pending, 'Änderung wartet', 'Änderungen warten')) : 'alles gespeichert'}${navigator.onLine ? '' : ' · offline'}</p>${s.state === 'error' ? `<p class="err">${esc(s.error)}</p><div class="row"><button class="btn g sm" data-act="sync">Nochmal versuchen</button><button class="btn g sm warn" data-act="skip">Diese Änderung verwerfen</button></div>` : `<div class="row"><button class="btn g sm" data-act="sync">Jetzt abgleichen</button></div>`}</div>`
         : `<div class="hint"><b>Demo-Modus</b>Es ist noch keine Datenbank verbunden. Alles hier ist erfunden und wird nicht gespeichert. Trag in js/config.js die Project URL und den anon Key deines Supabase-Projekts ein, dann arbeitest du mit deinen echten Daten.</div>`) +
       (live ? `<div class="sec"><h3>Claude (Stufe 2)</h3>${CFG.workerUrl ? `<div class="row"><button class="btn g sm" data-act="aiping">Verbindung testen</button></div><p class="s" id="aiout" style="margin:0;font-size:15px"></p>` : '<p style="margin:0">Noch nicht verbunden. Trag in js/config.js die workerUrl deines Cloudflare Workers ein.</p>'}${T.missing.has('case_messages') ? '<p class="err">In Supabase fehlt noch die Tabelle für Fälle. Bitte supabase/stufe2.sql im SQL Editor ausführen.</p>' : ''}</div>` : '') +
+      (live ? `<div class="sec"><h3>Speicher</h3><div id="stor"><p class="s" style="margin:0">Wird berechnet …</p></div></div>` : '') +
+      (() => { const n = D().machines.filter(m => !m.year && splitYear(m.model)).length; return `<div class="sec"><h3>Baujahr aus Modellnamen</h3>${T.missing.has('machines.year') ? '<p class="err">In Supabase fehlt noch das Feld für das Baujahr. Bitte zuerst supabase/update3.sql im SQL Editor ausführen.</p>' : ''}${n ? `<p style="margin:0">Bei ${esc(pl(n, 'Jukebox', 'Jukeboxen'))} steht das Baujahr noch im Modellnamen, zum Beispiel „Continental 1 1960“. Ich kann es ins eigene Feld übernehmen. Wiki-Einträge und Dokumente ziehen mit um.</p><div class="row"><button class="btn g sm" data-act="yearprev">Vorschau ansehen</button></div>` : '<p style="margin:0">Alle Modellnamen sind sauber.</p>'}</div>`; })() +
       `<div class="sec"><h3>Bestandskunden importieren</h3><p style="margin:0">CSV aus Excel oder Numbers, mit Spalten wie Vorname, Nachname, Firma, Straße, PLZ, Ort, Telefon, E-Mail, Notiz. Wenn Marke und Modell dabei sind, lege ich die Jukebox gleich mit an.</p><div class="row"><label class="btn g sm" for="imp2">CSV auswählen<input id="imp2" type="file" accept=".csv,text/csv,text/plain" hidden></label></div></div>` +
       `<div class="sec"><h3>Sicherung</h3><p style="margin:0">Alle Daten als JSON-Datei. Lege sie ab und zu in deine Cloud.</p><div class="row"><button class="btn g sm" data-act="backup">Sicherung herunterladen</button></div></div>` +
       (live ? `<div class="sec"><h3>Abmelden</h3><div class="row"><button class="btn g sm warn" data-act="logout">Abmelden</button></div><p class="s" style="margin:0">Beim Abmelden wird der Zwischenspeicher auf diesem Gerät geleert.</p></div>` : ''));
+    fillStorage();
   }
   function parseCSV(text) {
     text = text.replace(/^﻿/, '');
@@ -346,7 +375,7 @@
     if (f || row.length) { row.push(f); rows.push(row); }
     return rows.filter(r => r.some(x => x.trim()));
   }
-  const MAP = { first_name: ['vorname', 'first', 'firstname', 'first name', 'prénom', 'prenom'], last_name: ['nachname', 'name', 'last', 'lastname', 'last name', 'nom', 'familienname', 'nom de famille'], company: ['firma', 'company', 'société', 'societe', 'betrieb', 'unternehmen', 'entreprise'], street: ['straße', 'strasse', 'str', 'str.', 'adresse', 'address', 'street', 'rue'], zip: ['plz', 'postleitzahl', 'zip', 'code postal', 'cp'], town: ['ort', 'stadt', 'town', 'city', 'localité', 'localite', 'ville', 'wohnort'], phone: ['telefon', 'tel', 'tel.', 'phone', 'gsm', 'handy', 'mobil', 'téléphone', 'telephone'], email: ['e-mail', 'email', 'mail', 'courriel'], notes: ['notiz', 'notizen', 'bemerkung', 'notes', 'remarque', 'info'], brand: ['marke', 'brand', 'marque', 'hersteller'], model: ['modell', 'model', 'modèle', 'modele', 'typ'], serial: ['seriennummer', 'serial', 's/n', 'sn', 'numéro de série'] };
+  const MAP = { first_name: ['vorname', 'first', 'firstname', 'first name', 'prénom', 'prenom'], last_name: ['nachname', 'name', 'last', 'lastname', 'last name', 'nom', 'familienname', 'nom de famille'], company: ['firma', 'company', 'société', 'societe', 'betrieb', 'unternehmen', 'entreprise'], street: ['straße', 'strasse', 'str', 'str.', 'adresse', 'address', 'street', 'rue'], zip: ['plz', 'postleitzahl', 'zip', 'code postal', 'cp'], town: ['ort', 'stadt', 'town', 'city', 'localité', 'localite', 'ville', 'wohnort'], phone: ['telefon', 'tel', 'tel.', 'phone', 'gsm', 'handy', 'mobil', 'téléphone', 'telephone'], email: ['e-mail', 'email', 'mail', 'courriel'], notes: ['notiz', 'notizen', 'bemerkung', 'notes', 'remarque', 'info'], brand: ['marke', 'brand', 'marque', 'hersteller'], model: ['modell', 'model', 'modèle', 'modele', 'typ'], serial: ['seriennummer', 'serial', 's/n', 'sn', 'numéro de série'], year: ['baujahr', 'jahr', 'year', 'année', 'annee', 'jahrgang'] };
   const brandCode = s => { s = String(s || '').toLowerCase(); if (!s) return ''; if (s.includes('seeburg')) return 'S'; if (s.includes('wurlitzer')) return 'W'; if (s.includes('ami') || s.includes('rowe')) return 'A'; if (s.replace(/[\s-]/g, '').includes('rockola')) return 'R'; if (s.includes('nsm')) return 'N'; return 'X'; };
   let IMPORT = null;
   function importPreview(text) {
@@ -358,20 +387,42 @@
     if (idx.first_name === undefined && idx.last_name === undefined && idx.company === undefined) { toast('Keine Spalte für Name oder Firma gefunden'); return; }
     const data = rows.slice(1).map(r => { const o = {}; for (const k in idx) o[k] = (r[idx[k]] || '').trim(); if (!o.last_name) o.last_name = o.company || o.first_name || ''; return o; }).filter(o => o.last_name);
     IMPORT = data;
-    const labels = { first_name: 'Vorname', last_name: 'Nachname', company: 'Firma', street: 'Straße', zip: 'PLZ', town: 'Ort', phone: 'Telefon', email: 'E-Mail', notes: 'Notiz', brand: 'Marke', model: 'Modell', serial: 'Seriennummer' };
+    const labels = { first_name: 'Vorname', last_name: 'Nachname', company: 'Firma', street: 'Straße', zip: 'PLZ', town: 'Ort', phone: 'Telefon', email: 'E-Mail', notes: 'Notiz', brand: 'Marke', model: 'Modell', serial: 'Seriennummer', year: 'Baujahr' };
+    const seen = [];
+    for (const o of data) { o.dup = findDup(o, seen); seen.push(o); }
+    const dups = data.filter(o => o.dup);
     const withBox = data.filter(o => o.model).length;
-    sheet(title('Import prüfen') + `<p style="margin:0"><b>${esc(pl(data.length, 'Kunde', 'Kunden'))}</b> gefunden${withBox ? `, davon ${esc(pl(withBox, 'mit Jukebox', 'mit Jukebox'))}` : ''}.</p><p class="s" style="margin:0;font-size:15px">Erkannte Spalten: ${esc(Object.keys(idx).map(k => labels[k]).join(', '))}</p><div class="rack">${data.slice(0, 3).map(o => `<div class="strip" style="cursor:default;--sc:#6b6461"><span class="code">${esc(letter(o))}</span><span><b>${esc(o.company || [o.first_name, o.last_name].filter(Boolean).join(' '))}</b><span class="l2">${esc([o.town, o.model ? (br(brandCode(o.brand)).n + ' ' + o.model) : ''].filter(Boolean).join(' · '))}</span></span></div>`).join('')}</div><p class="s" style="margin:0;font-size:15px">Als Einwilligung wird heute mit der Quelle „Import Bestandskunde“ eingetragen.</p><div class="row"><button class="btn" data-act="doimport">${esc(pl(data.length, 'Kunden', 'Kunden'))} importieren</button></div>`);
+    sheet(title('Import prüfen') + `<p style="margin:0"><b>${esc(pl(data.length, 'Kunde', 'Kunden'))}</b> gefunden${withBox ? `, davon ${esc(pl(withBox, 'mit Jukebox', 'mit Jukebox'))}` : ''}.</p><p class="s" style="margin:0;font-size:15px">Erkannte Spalten: ${esc(Object.keys(idx).map(k => labels[k]).join(', '))}</p><div class="rack">${data.slice(0, 3).map(o => `<div class="strip" style="cursor:default;--sc:#6b6461"><span class="code">${esc(letter(o))}</span><span><b>${esc(o.company || [o.first_name, o.last_name].filter(Boolean).join(' '))}</b><span class="l2">${esc([o.town, o.model ? (br(brandCode(o.brand)).n + ' ' + o.model) : ''].filter(Boolean).join(' · '))}</span></span></div>`).join('')}</div>${dups.length ? `<div class="panel" style="display:grid;gap:10px"><p style="margin:0"><b>${esc(pl(dups.length, 'Kunde ist', 'Kunden sind'))} schon da</b> (gleiche E-Mail, Telefonnummer oder gleicher Name und Ort):</p><ul style="margin:0;padding-left:20px">${dups.slice(0, 8).map(o => `<li>${esc(o.company || [o.first_name, o.last_name].filter(Boolean).join(' '))} → ${esc(o.dup.code ? o.dup.code + ' · ' + name(o.dup) : 'doppelt in der Datei')}</li>`).join('')}${dups.length > 8 ? `<li>und ${dups.length - 8} weitere</li>` : ''}</ul><label class="ok"><input type="radio" name="dupm" value="skip" checked><span>Überspringen</span></label><label class="ok"><input type="radio" name="dupm" value="fill"><span>Nur leere Felder beim bestehenden Kunden ergänzen. Es wird nichts überschrieben.</span></label></div>` : ''}<p class="s" style="margin:0;font-size:15px">Als Einwilligung wird heute mit der Quelle „Import Bestandskunde“ eingetragen. Neue Kunden: ${data.length - dups.length}.</p><div class="row"><button class="btn" data-act="doimport">Importieren</button></div>`);
+  }
+  const normS = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  const normP = s => String(s || '').replace(/\D/g, '').slice(-8);
+  function findDup(o, seen) {
+    const em = normS(o.email), ph = normP(o.phone), nm = normS(o.last_name) + '|' + normS(o.first_name) + '|' + normS(o.town), co = normS(o.company) + '|' + normS(o.town);
+    const hit = c => (em && normS(c.email) === em) || (ph.length >= 6 && normP(c.phone) === ph) || (normS(c.last_name) && nm === normS(c.last_name) + '|' + normS(c.first_name) + '|' + normS(c.town)) || (normS(o.company) && co === normS(c.company) + '|' + normS(c.town));
+    return D().customers.find(hit) || (seen || []).find(hit) || null;
   }
   function doImport() {
     if (!IMPORT) return;
-    let n = 0, mN = 0;
+    const mode = (document.querySelector('input[name=dupm]:checked') || {}).value || 'skip';
+    let n = 0, mN = 0, filled = 0, skipped = 0;
     for (const o of IMPORT) {
+      const yr = parseInt(o.year, 10), spl = !(yr >= 1900 && yr <= 2100) && splitYear(o.model || '');
+      const box = o.model ? { brand: brandCode(o.brand) || 'X', model: spl ? spl.model : o.model, year: yr >= 1900 && yr <= 2100 ? yr : spl ? spl.year : null, serial: o.serial || '', mods: [], notes: '' } : null;
+      if (o.dup) {
+        if (mode !== 'fill' || !o.dup.id) { skipped++; continue; }
+        const ex = cOf(o.dup.id); if (!ex) { skipped++; continue; }
+        const patch = { id: ex.id };
+        for (const k of ['first_name', 'company', 'street', 'zip', 'town', 'phone', 'email', 'notes']) if (!ex[k] && o[k]) patch[k] = o[k];
+        if (Object.keys(patch).length > 1) { patch.updated_at = new Date().toISOString(); T.put('customers', patch); filled++; }
+        if (box && !mOf(ex.id).some(x => x.brand === box.brand && normS(x.model) === normS(box.model))) { T.put('machines', { customer_id: ex.id, ...box }); mN++; }
+        continue;
+      }
       const row = { first_name: o.first_name || '', last_name: o.last_name, company: o.company || '', street: o.street || '', zip: o.zip || '', town: o.town || '', phone: o.phone || '', email: o.email || '', notes: o.notes || '', consent_date: today(), consent_source: 'Import Bestandskunde', lead: null };
       row.code = nextCode(row);
       const c = T.put('customers', row); n++;
-      if (o.model) { T.put('machines', { customer_id: c.id, brand: brandCode(o.brand) || 'X', model: o.model, serial: o.serial || '', mods: [], notes: '' }); mN++; }
+      if (box) { T.put('machines', { customer_id: c.id, ...box }); mN++; }
     }
-    IMPORT = null; close(); toast(`${pl(n, 'Kunde', 'Kunden')} importiert${mN ? `, ${pl(mN, 'Jukebox', 'Jukeboxen')}` : ''}`);
+    IMPORT = null; close(); toast([`${pl(n, 'Kunde', 'Kunden')} neu`, filled ? `${filled} ergänzt` : '', skipped ? `${skipped} übersprungen` : '', mN ? pl(mN, 'Jukebox', 'Jukeboxen') : ''].filter(Boolean).join(', '));
   }
 
   // PDF Tagesbericht
@@ -489,9 +540,21 @@
     for (const [id, o] of st.docs) if (o.on) { const d = D().docs.find(x => x.id === id); if (!d) continue; docs++; pages += o.pages ? countPages(o.pages, d.pages) : (d.pages || 0); }
     return docs ? `${pl(docs, 'Dokument', 'Dokumente')}${pages ? `, ca. ${pl(pages, 'Seite', 'Seiten')}` : ''}` : 'nur Verlauf, Wiki und Fälle';
   }
+  // Wählt die passendsten Wiki-Einträge für einen Fall. Stabil pro Fall (Symptom und erste Nachricht), damit der Zwischenspeicher greift.
+  const STOP = new Set(['und', 'oder', 'aber', 'nicht', 'eine', 'einen', 'einem', 'einer', 'dass', 'wird', 'werden', 'auch', 'sich', 'sind', 'beim', 'nach', 'über', 'unter', 'wenn', 'dann', 'noch', 'kein', 'keine', 'mehr', 'sehr', 'habe', 'haben', 'geht', 'läuft', 'laeuft', 'jukebox', 'box', 'seite', 'immer', 'schon', 'diese', 'dieser', 'durch', 'zwei']);
+  const words = t => new Set((String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9-]{4,}/g) || []).filter(x => !STOP.has(x)));
+  function wikiPick(m, j) {
+    const all = wikiOf(m.brand, m.model);
+    if (all.length <= 8) return { full: all, titles: [] };
+    const first = msgsOf(j.id).find(x => x.role === 'user');
+    const q = words(j.symptom + ' ' + (first ? first.body : ''));
+    const score = w => { let n = 0; for (const x of words(w.title)) if (q.has(x)) n += 2; for (const x of words(w.body + ' ' + (w.topic || ''))) if (q.has(x)) n++; return n + (w.verified ? 0.5 : 0); };
+    const ranked = all.map(w => [score(w), w]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+    return { full: ranked.slice(0, 8), titles: ranked.slice(8) };
+  }
   function caseContext(j, st) {
     const m = mById(j.machine_id), B = br(m.brand).n, L = [];
-    L.push(`Jukebox: ${B} ${m.model}${m.serial ? `, S/N ${m.serial}` : ''}`);
+    L.push(`Jukebox: ${B} ${m.model}${m.year ? `, Baujahr ${m.year}` : ''}${m.serial ? `, S/N ${m.serial}` : ''}`);
     if ((m.mods || []).length) L.push('Umbauten: ' + m.mods.join('; '));
     if (m.notes) L.push('Notiz zur Box: ' + m.notes);
     L.push(`Aktueller Fall vom ${de(j.date)}, Status ${j.status}: ${j.symptom}`);
@@ -499,8 +562,9 @@
     if (prev.length) { L.push('\nFrühere Einsätze an dieser Box:'); prev.slice(0, 10).forEach(x => L.push(`- ${de(x.date)}: ${x.symptom}${x.cause ? ` | Ursache: ${x.cause}` : ''}${x.fix ? ` | Lösung: ${x.fix}` : ''}`)); }
     const same = D().jobs.filter(x => x.id !== j.id && x.cause && (y => y && y.id !== m.id && y.brand === m.brand && y.model === m.model)(mById(x.machine_id)));
     if (same.length) { L.push(`\nGelöste Fälle an anderen ${B} ${m.model}:`); same.slice(0, 12).forEach(x => L.push(`- ${x.symptom} | Ursache: ${x.cause}${x.fix ? ` | Lösung: ${x.fix}` : ''}`)); }
-    const W = wikiOf(m.brand, m.model);
-    if (W.length) { L.push(`\nWiki zu ${B} ${m.model}:`); W.forEach(w => L.push(`- [${w.verified ? 'geprüft' : 'ungeprüft'}] ${w.title}: ${w.body}${w.source ? ` (Quelle: ${w.source})` : ''}`)); }
+    const W = wikiPick(m, j);
+    if (W.full.length) { L.push(`\nWiki zu ${B} ${m.model}:`); W.full.forEach(w => L.push(`- [${w.verified ? 'geprüft' : 'ungeprüft'}] ${w.title}: ${w.body}${w.source ? ` (Quelle: ${w.source})` : ''}`)); }
+    if (W.titles.length) { L.push(`\nWeitere Wiki-Einträge zu diesem Modell, hier nur mit Titel. Frag nach, wenn einer davon wichtig ist:`); W.titles.forEach(w => L.push(`- [${w.verified ? 'geprüft' : 'ungeprüft'}] ${w.title}`)); }
     const sel = [...st.docs].filter(([, o]) => o.on).map(([id, o]) => { const d = D().docs.find(x => x.id === id); return d ? `- ${d.title}${o.pages ? ` (nur Seiten ${o.pages} des Originals; in der Beilage beginnt die Zählung bei 1)` : ''}` : ''; }).filter(Boolean);
     if (sel.length) L.push('\nBeigefügte Dokumente:\n' + sel.join('\n'));
     return L.join('\n');
@@ -603,7 +667,7 @@
     const docs = docsOf(m.brand, m.model).filter(d => d.path);
     const fresh = !msgsOf(jid).length;
     const docRows = docs.map(d => { const o = st.docs.get(d.id) || { on: false, pages: '' }; return `<div class="cdoc"><label class="ok"><input type="checkbox" data-cdoc="${esc(d.id)}" ${o.on ? 'checked' : ''}><span>${esc(d.title)}${d.pages ? ` <span class="s">${d.pages} S.</span>` : ''}</span></label><input data-cpg="${esc(d.id)}" value="${esc(o.pages)}" placeholder="alle Seiten" aria-label="Seiten, z. B. 8-17" inputmode="text"></div>`; }).join('');
-    sheet(head(`<div><h2 style="font-size:30px">Fall · ${esc(br(m.brand).n + ' ' + m.model)}</h2><p class="s" style="margin:2px 0 0">${esc(de(j.date))} · ${esc(j.status)}${m.serial ? ' · S/N ' + esc(m.serial) : ''}</p></div>`) +
+    sheet(head(`<div><h2 style="font-size:30px">Fall · ${esc(mname(m))}</h2><p class="s" style="margin:2px 0 0">${esc(de(j.date))} · ${esc(j.status)}${m.serial ? ' · S/N ' + esc(m.serial) : ''}</p></div>`) +
       (AI.ready() ? '' : `<div class="hint"><b>Claude ist noch nicht verbunden</b>${T.mode === 'demo' ? 'Im Demo-Modus siehst du einen echten Beispielverlauf, Claude antwortet hier aber nicht.' : 'Trag in js/config.js die workerUrl deines Cloudflare Workers ein.'}</div>`) +
       `<details class="cset"${fresh ? ' open' : ''}><summary>Material für Claude: <span id="ccost">${esc(caseCost(jid))}</span></summary><div class="sec" style="margin-top:10px">${docRows || '<p class="s" style="margin:0">Für dieses Modell liegt noch kein Dokument in TORMAT. Claude arbeitet dann mit Wiki, Fällen und Allgemeinwissen.</p>'}${docs.length ? '<p class="s" style="margin:0">Seiten eingrenzen spart Kosten, z. B. „8-17“. Ein ganzes Manual mit 40 Seiten ist viel Lesestoff.</p>' : ''}<label class="ok"><input type="checkbox" id="c-deep" ${st.deep ? 'checked' : ''}><span>Gründlich: stärkeres Modell, langsamer und teurer</span></label><label class="ok"><input type="checkbox" id="c-speak" ${st.speak ? 'checked' : ''}><span>Antworten automatisch vorlesen</span></label></div></details>` +
       `<div class="msgs" id="msgs"></div>` +
@@ -658,8 +722,12 @@
     try {
       const r = await AI.post('/research', { brand: br(b).n, model: m, question: q, domains: own ? D().sources.map(x => x.host).filter(Boolean) : [] });
       const d = r.draft || {};
-      const srcs = Array.isArray(d.sources) ? d.sources : [];
-      out.innerHTML = `<form class="lf panel" id="rdf" data-b="${esc(b)}" data-m="${esc(m)}"><span class="wst no" style="justify-self:start">Entwurf, ungeprüft</span><label class="f">Titel<input id="rd-title" value="${esc(d.title || '')}"></label><label class="f">Thema<input id="rd-topic" list="topics" value="${esc(d.topic || '')}"></label><label class="f">Text<textarea id="rd-body" style="min-height:140px">${esc(d.body || '')}</textarea></label><div class="sec"><b>Quellen</b>${srcs.map(s => /^https:\/\//.test(s.url) ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title || s.url)}</a>` : '').join('') || '<span class="s">keine</span>'}</div><input type="hidden" id="rd-src" value="${esc(srcs.map(s => s.url).join(' · '))}"><datalist id="topics">${TOPICS.map(t => `<option value="${t}">`).join('')}</datalist><div class="row"><button class="btn" type="submit">Ins Wiki, als ungeprüft</button><button class="btn g sm" type="button" data-act="rclear">Verwerfen</button></div></form>`;
+      const srcs = (Array.isArray(d.sources) ? d.sources : []).filter(x => x && /^https:\/\//.test(x.url));
+      if (!d.title || !d.body) { out.innerHTML = `<p class="err">Claude hat nichts Belastbares gefunden.</p>${d.body ? `<p>${esc(d.body)}</p>` : ''}`; return; }
+      const w = T.put('wiki', { brand: b, model: m, topic: String(d.topic || 'Sonstiges'), title: String(d.title), body: String(d.body), source: srcs.map(x => x.url).join(' · ') || 'Recherche', verified: false, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+      out.innerHTML = `<p class="s" style="margin:0;font-size:15px">Im Wiki gespeichert, als ungeprüft. Du kannst ihn bearbeiten, löschen oder an der Box bestätigen.</p>${wikiCard(w, false)}${srcs.length ? `<div class="sec"><b>Quellen</b>${srcs.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title || x.url)}</a>`).join('')}</div>` : ''}`;
+      $('#r-q').value = '';
+      const fw = $('#fwiki'); if (fw) fw.innerHTML = wikiGroups(b, m);
     } catch (e) { out.innerHTML = `<p class="err">${esc('Recherche ging nicht: ' + (e.message || e))}</p>`; }
     finally { btn.disabled = false; btn.textContent = 'Recherchieren'; }
   }
@@ -684,6 +752,68 @@
       T.put('docs', { brand: t.dataset.b, model: t.dataset.m, title: c.title || 'Manual', type: 'Service Manual', pages: null, size_bytes: blob.size, path, note: 'aus Manual-Suche: ' + (c.site || c.url) });
       toast('Manual übernommen'); openFolder(t.dataset.b, t.dataset.m);
     } catch (e) { t.disabled = false; t.textContent = 'Übernehmen'; toast('Übernehmen ging nicht: ' + (e.message || e)); }
+  }
+
+  async function fillStorage() {
+    const box = $('#stor'); if (!box) return;
+    try {
+      const u = await T.storageUsage(); if (!u || !$('#stor')) return;
+      const lim = (CFG.storageLimitMB || 1024) * 1048576, pct = Math.min(100, Math.round(u.bytes / lim * 100));
+      $('#stor').innerHTML = `<div class="bar"><span style="width:${pct}%;background:${pct >= 70 ? 'var(--red)' : '#2f8f5b'}"></span></div><p style="margin:6px 0 0">${esc(size(u.bytes) || '0 KB')} von ${esc(size(lim))} belegt (${pct} %), ${esc(pl(u.files, 'Datei', 'Dateien'))}.</p>${pct >= 70 ? '<p class="err">Der Speicher wird knapp. Zeit, die Dateien nach Cloudflare R2 umzuziehen oder auf Supabase Pro zu wechseln.</p>' : ''}`;
+    } catch (e) { if ($('#stor')) $('#stor').innerHTML = `<p class="s" style="margin:0">${navigator.onLine ? 'Konnte den Speicher nicht abfragen.' : 'Offline, Speicher unbekannt.'}</p>`; }
+  }
+  function yearPreview() {
+    const L = D().machines.filter(m => !m.year && splitYear(m.model)).sort((a, b) => a.brand.localeCompare(b.brand) || a.model.localeCompare(b.model, 'de', { numeric: true }));
+    const blocked = T.missing.has('machines.year');
+    sheet(title('Baujahr übernehmen') + `<p style="margin:0">Das Baujahr wandert vom Modellnamen ins eigene Feld. Was du abwählst, bleibt, wie es ist.</p><div class="rack">${L.map(m => { const sp = splitYear(m.model); return `<label class="ok panel" style="padding:10px 12px"><input type="checkbox" data-yr="${esc(m.id)}" checked><span>${esc(br(m.brand).n)} <s>${esc(m.model)}</s><br><b>${esc(sp.model)}</b> · ${sp.year}</span></label>`; }).join('')}</div><p class="s" style="margin:0;font-size:15px">Wiki-Einträge und Dokumente, die unter dem alten Namen liegen, ziehen in den neuen Ordner mit. Zur Sicherheit vorher eine Sicherung herunterladen.</p>${blocked ? '<p class="err">Erst supabase/update3.sql in Supabase ausführen, sonst würde das Baujahr nicht gespeichert.</p>' : ''}<div class="row"><button class="btn g sm" data-act="backup">Sicherung herunterladen</button><button class="btn" data-act="yearapply" ${blocked ? 'disabled' : ''}>Übernehmen</button></div>`);
+  }
+  function yearApply() {
+    if (T.missing.has('machines.year')) return;
+    const ids = $$('[data-yr]').filter(x => x.checked).map(x => x.dataset.yr);
+    const rename = new Map(); let n = 0;
+    for (const id of ids) {
+      const m = mById(id); if (!m) continue;
+      const sp = splitYear(m.model); if (!sp) continue;
+      rename.set(m.brand + '|' + m.model, sp.model);
+      T.put('machines', { id, model: sp.model, year: sp.year }); n++;
+    }
+    let moved = 0;
+    for (const [key, nm] of rename) {
+      const [b, old] = [key.slice(0, key.indexOf('|')), key.slice(key.indexOf('|') + 1)];
+      for (const w of D().wiki.filter(x => x.brand === b && x.model === old)) { T.put('wiki', { id: w.id, model: nm }); moved++; }
+      for (const d of D().docs.filter(x => x.brand === b && x.model === old)) { T.put('docs', { id: d.id, model: nm }); moved++; }
+    }
+    close(); toast(`${pl(n, 'Jukebox', 'Jukeboxen')} umgestellt${moved ? `, ${moved} Einträge mitgezogen` : ''}`);
+  }
+  function refreshWiki(id) {
+    const fw = $('#fwiki'); if (fw && FOLD.b) fw.innerHTML = wikiGroups(FOLD.b, FOLD.m);
+    const r = $('#rout'), w = D().wiki.find(x => x.id === id);
+    if (r && w) { const b = r.querySelector(`[data-act=editwiki][data-id="${CSS.escape(id)}"]`); const art = b && b.closest('.wk'); if (art) art.outerHTML = wikiCard(w, false); }
+  }
+  let TIDY = [];
+  async function tidy(b, m) {
+    const out = $('#tout'); if (!out) return;
+    if (!navigator.onLine) { toast('Zum Aufräumen braucht es Internet'); return; }
+    out.innerHTML = '<p class="s">Claude liest die Einträge durch …</p>';
+    try {
+      const W = wikiOf(b, m);
+      const r = await AI.post('/tidy', { brand: br(b).n, model: m, entries: W.map(w => ({ id: w.id, title: w.title, topic: w.topic, body: w.body, source: w.source, verified: !!w.verified })) });
+      const byId = new Map(W.map(w => [w.id, w]));
+      TIDY = (r.merges || []).filter(x => x.ids.every(i => byId.has(i)) && new Set(x.ids.map(i => !!byId.get(i).verified)).size === 1).map(x => ({ ...x, b, m }));
+      out.innerHTML = TIDY.length ? `<p style="margin:0">Claude schlägt ${esc(pl(TIDY.length, 'Zusammenführung', 'Zusammenführungen'))} vor. Geprüfte und ungeprüfte Einträge werden nie gemischt.</p>` + TIDY.map((x, i) => `<div class="wk"><p class="s" style="margin:0;font-size:15px">Fasst zusammen: ${esc(x.ids.map(id => '„' + byId.get(id).title + '“').join(', '))}${x.reason ? '. ' + esc(x.reason) : ''}</p><h4>${esc(x.title)}</h4><p>${esc(x.body)}</p>${x.source ? `<p class="src">Quelle: ${esc(x.source)}</p>` : ''}<div class="row"><button class="btn sm" data-act="merge" data-i="${i}">Zusammenführen</button><button class="btn g sm" data-act="mergeno">Nein</button></div></div>`).join('') : '<p class="s" style="margin:0">Nichts zum Zusammenführen gefunden, das Wiki ist aufgeräumt.</p>';
+    } catch (e) { out.innerHTML = `<p class="err">${esc('Aufräumen ging nicht: ' + (e.message || e))}</p>`; }
+  }
+  function mergeWiki(i) {
+    const x = TIDY[i]; if (!x) return;
+    const olds = x.ids.map(id => D().wiki.find(w => w.id === id)).filter(Boolean);
+    if (olds.length < 2) { toast('Die Einträge gibt es nicht mehr'); return; }
+    const now = new Date().toISOString();
+    const nw = T.put('wiki', { brand: x.b, model: x.m, topic: x.topic || olds[0].topic, title: x.title, body: x.body, source: x.source || [...new Set(olds.map(o => o.source).filter(Boolean))].join(' · '), verified: !!olds[0].verified, created_at: now, updated_at: now });
+    olds.forEach(o => T.del('wiki', o.id));
+    TIDY[i] = null;
+    const fw = $('#fwiki'); if (fw) fw.innerHTML = wikiGroups(x.b, x.m);
+    const card = document.querySelector(`[data-act=merge][data-i="${i}"]`); if (card) card.closest('.wk').remove();
+    toast('Zusammengeführt', () => { T.del('wiki', nw.id); olds.forEach(o => T.put('wiki', o)); const f2 = $('#fwiki'); if (f2) f2.innerHTML = wikiGroups(x.b, x.m); });
   }
 
   // ---------- Klicks ----------
@@ -742,6 +872,13 @@
       }
       case 'doimport': doImport(); break;
       case 'case': openCase(id); break;
+      case 'confirmwiki': { const w = D().wiki.find(x => x.id === id); if (!w) break; T.put('wiki', { id, verified: true, updated_at: new Date().toISOString() }); refreshWiki(id); toast('Als geprüft markiert', () => { T.put('wiki', { id, verified: false }); refreshWiki(id); }); break; }
+      case 'msort': view.ms = t.dataset.s; renderBoxen(); break;
+      case 'tidy': tidy(t.dataset.b, t.dataset.m); break;
+      case 'merge': mergeWiki(+t.dataset.i); break;
+      case 'mergeno': { const c = t.closest('.wk'); if (c) c.remove(); break; }
+      case 'yearprev': yearPreview(); break;
+      case 'yearapply': yearApply(); break;
       case 'casesum': caseSummary(id); break;
       case 'speak': { const x = D().case_messages.find(y => y.id === id); if (x) speak(x.body); break; }
       case 'mansearch': manualSearch(t.dataset.b, t.dataset.m); break;
@@ -788,6 +925,8 @@
     else if (f.id === 'mfm') {
       if (!val('mf-m')) { fail('mf-err', 'Bitte das Modell eintragen.'); return; }
       const row = { customer_id: f.dataset.cid, brand: $('#mf-b').value, model: val('mf-m'), serial: val('mf-sn'), mods: $('#mf-mods').value.split('\n').map(s => s.trim()).filter(Boolean), notes: $('#mf-notes').value.trim() };
+      const yy = parseInt(val('mf-y'), 10); row.year = yy >= 1900 && yy <= 2100 ? yy : null;
+      const spl = !row.year && splitYear(row.model); if (spl) { row.model = spl.model; row.year = spl.year; }
       if (f.dataset.id) row.id = f.dataset.id;
       const m = T.put('machines', row);
       openMach(m.id); toast(f.dataset.id ? 'Gespeichert' : 'Jukebox angelegt');
@@ -925,6 +1064,7 @@
   $('#wq').addEventListener('input', e => { view.wq = e.target.value; renderWissen(); });
   document.addEventListener('input', e => {
     const el = e.target;
+    if (el.id === 'fq') { FOLD.q = el.value; const fw = $('#fwiki'); if (fw) fw.innerHTML = wikiGroups(FOLD.b, FOLD.m); return; }
     if (el.dataset && el.dataset.cpg && CASE.id) { const o = caseSt(CASE.id).docs.get(el.dataset.cpg); if (o) { o.pages = el.value.trim(); if (o.pages) { o.on = true; const cb = document.querySelector(`[data-cdoc="${CSS.escape(el.dataset.cpg)}"]`); if (cb) cb.checked = true; } } const c = $('#ccost'); if (c) c.textContent = caseCost(CASE.id); }
   });
   $('#ev').addEventListener('input', e => { EVENT = e.target.value.trim(); try { localStorage.setItem('tormat.event', EVENT); } catch (x) { /* egal */ } $('#evname').textContent = EVENT; });

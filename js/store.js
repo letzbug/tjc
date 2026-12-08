@@ -99,6 +99,17 @@
           ({ error } = await sb.from(head.table).delete().eq('id', head.id));
         }
         if (error) {
+          const col = String(error.message || '').match(/find the '([a-z_]+)' column/i);
+          if ((error.code === 'PGRST204' || col) && col) {
+            // Spalte gibt es in der Datenbank noch nicht (Update-SQL fehlt): Feld weglassen, Rest speichern
+            T.missing.add(head.table + '.' + col[1]);
+            for (const o of T.outbox) if (o.table === head.table && o.row && col[1] in o.row) {
+              // Baujahr nicht verlieren: zurück in den Modellnamen, bis das Feld existiert
+              if (head.table === 'machines' && col[1] === 'year' && o.row.year && o.row.model && !String(o.row.model).endsWith(String(o.row.year))) o.row.model = `${o.row.model} ${o.row.year}`;
+              delete o.row[col[1]];
+            }
+            save(); continue;
+          }
           if (error.code === '23505' && head.table === 'customers') {
             if (n > 1) { single = true; continue; }
             head.tries = (head.tries || 0) + 1;
@@ -149,6 +160,7 @@
         const res = await Promise.all(TABLES.map(fetchAll));
         const d = {}; TABLES.forEach((t, i) => { d[t] = res[i]; });
         for (const op of T.outbox) apply(d, op);
+        if (d.machines.length && !('year' in d.machines[0])) T.missing.add('machines.year'); else T.missing.delete('machines.year');
         T.data = d; T.lastSync = new Date();
         T.state = T.outbox.length ? 'pending' : 'ok'; T.error = '';
         save();
@@ -231,6 +243,20 @@
     const { data, error } = await sb.storage.from('files').createSignedUrl(path, secs || 600);
     if (error) throw error;
     return data.signedUrl;
+  };
+  // Wie voll ist der Dateispeicher? Zählt alle Dateien in deinem Ordner.
+  T.storageUsage = async () => {
+    if (T.mode !== 'live' || !sb || !T.user) return null;
+    let bytes = 0, files = 0;
+    for (const kind of ['docs', 'photos']) {
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await sb.storage.from('files').list(`${T.user.id}/${kind}`, { limit: 1000, offset });
+        if (error) throw error;
+        for (const o of data || []) { const sz = o.metadata && (o.metadata.size || o.metadata.contentLength); if (sz) { bytes += +sz; files++; } }
+        if (!data || data.length < 1000) break;
+      }
+    }
+    return { bytes, files };
   };
   T.removeFile = async path => {
     if (!path || T.mode === 'demo' || path.startsWith('blob:')) return;

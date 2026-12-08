@@ -37,6 +37,13 @@ Antworte am Ende mit genau einem JSON-Block in \`\`\`json … \`\`\` in diesem F
 {"title":"Erkenntnis als kurzer Satz","topic":"Verstärker|Kreditwerk|Tastenwerk|Tormat|Mechanik|Auto-Speed|Licht|Netzteil|Gehäuse|Sonstiges","body":"Zusammenfassung auf Deutsch, höchstens 120 Wörter, mit konkreten Werten nur wenn eine Quelle sie nennt","sources":[{"title":"…","url":"https://…"}]}
 Wenn du nichts Belastbares findest, sag das im body und lass sources leer.`;
 
+const SYSTEM_TIDY = `Du räumst das Werkstatt-Wiki von TORMAT für ein Jukebox-Modell auf. Du bekommst die Einträge als JSON-Liste mit id, title, topic, body, source und verified.
+Schlage nur Zusammenführungen vor für Einträge, die wirklich dasselbe Problem oder dieselbe Erkenntnis behandeln UND denselben Wert bei verified haben. Geprüfte und ungeprüfte Einträge werden nie zusammengelegt.
+Beim Zusammenführen: alle Fakten, Werte und Hinweise erhalten, Doppeltes nur einmal, Widersprüche zwischen den Einträgen ausdrücklich nennen, nichts erfinden. Deutsch, höchstens 180 Wörter pro Text. Alle Quellen zusammen in "source".
+Antworte NUR mit JSON in diesem Format:
+{"merges":[{"ids":["…","…"],"title":"…","topic":"…","body":"…","source":"…","reason":"kurz, warum das zusammengehört"}]}
+Wenn nichts zusammengehört: {"merges":[]}`;
+
 const SYSTEM_MANUALS = `Du suchst im Netz nach Service Manuals, Schaltplänen und Teilekatalogen für eine bestimmte Jukebox. Prüfe, ob ein Treffer wirklich zu diesem Modell passt (Variante, Baujahr, Supplement oder Hauptmanual). Unterscheide frei herunterladbare PDFs von Angeboten zum Kauf.
 Antworte am Ende mit genau einem JSON-Block in \`\`\`json … \`\`\` in diesem Format:
 {"candidates":[{"title":"…","url":"https://…","site":"domain","variant":"was genau es ist","access":"frei|kaufen|unklar","pdf":true,"note":"kurzer Hinweis, z. B. Scan-Qualität oder anderes Modell"}]}
@@ -45,35 +52,39 @@ Höchstens 6 Treffer, die besten zuerst. "pdf" ist true nur, wenn die URL direkt
 export default {
   async fetch(req, env) {
     const origin = req.headers.get('Origin') || '';
-    const allowed = String(env.ALLOWED_ORIGIN || '').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
+    const allowed = String(env.ALLOWED_ORIGIN || '').split(',').map(x => { try { return new URL(x.trim()).origin; } catch (e) { return ''; } }).filter(Boolean);
     const cors = {
-      'Access-Control-Allow-Origin': allowed.length ? (allowed.includes(origin) ? origin : allowed[0]) : '*',
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Origin': origin || '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Allow-Headers': 'Authorization, Content-Type',
       'Access-Control-Max-Age': '86400',
       'Vary': 'Origin'
     };
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
-    if (req.method !== 'POST') return json({ error: 'Nur POST' }, 405, cors);
-    if (allowed.length && origin && !allowed.includes(origin)) return json({ error: 'Herkunft nicht erlaubt' }, 403, cors);
-    if (!env.ANTHROPIC_API_KEY || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return json({ error: 'Worker ist noch nicht fertig eingerichtet (Variablen fehlen)' }, 500, cors);
-
-    const user = await checkUser(req.headers.get('Authorization') || '', env);
-    if (!user) return json({ error: 'Nicht angemeldet oder nicht berechtigt' }, 401, cors);
-
-    let body;
-    try { body = await req.json(); } catch (e) { return json({ error: 'Ungültige Anfrage' }, 400, cors); }
-    const path = new URL(req.url).pathname.replace(/\/+$/, '');
     try {
-      if (path.endsWith('/ping')) return json({ ok: true, email: user.email, model: env.MODEL || 'claude-sonnet-5-5' }, 200, cors);
+      // Im Browser aufrufen zeigt, ob der Worker läuft und welche Variablen gesetzt sind (ohne Werte).
+      if (req.method === 'GET') return json({ tormat: 'Worker läuft', ANTHROPIC_API_KEY: !!env.ANTHROPIC_API_KEY, SUPABASE_URL: !!env.SUPABASE_URL, SUPABASE_ANON_KEY: !!env.SUPABASE_ANON_KEY, OWNER_EMAIL: !!env.OWNER_EMAIL, ALLOWED_ORIGIN: allowed }, 200, cors);
+      if (req.method !== 'POST') return json({ error: 'Nur POST' }, 405, cors);
+      if (allowed.length && origin && !allowed.includes(origin)) return json({ error: `Die App läuft auf ${origin}, im Worker steht bei ALLOWED_ORIGIN aber ${allowed.join(', ')}` }, 403, cors);
+      const missing = ['ANTHROPIC_API_KEY', 'SUPABASE_URL', 'SUPABASE_ANON_KEY'].filter(k => !env[k]);
+      if (missing.length) return json({ error: 'Im Worker fehlen Variablen: ' + missing.join(', ') }, 500, cors);
+
+      const who = await checkUser(req.headers.get('Authorization') || '', env);
+      if (who.error) return json({ error: who.error }, 401, cors);
+
+      let body;
+      try { body = await req.json(); } catch (e) { return json({ error: 'Ungültige Anfrage' }, 400, cors); }
+      const path = new URL(req.url).pathname.replace(/\/+$/, '');
+      if (path.endsWith('/ping')) return json({ ok: true, email: who.user.email, model: env.MODEL || 'claude-sonnet-5-5' }, 200, cors);
       if (path.endsWith('/case')) return await handleCase(body, env, cors);
       if (path.endsWith('/summary')) return await handleSummary(body, env, cors);
       if (path.endsWith('/research')) return await handleResearch(body, env, cors);
       if (path.endsWith('/manuals')) return await handleManuals(body, env, cors);
       if (path.endsWith('/fetch')) return await handleFetch(body, env, cors);
+      if (path.endsWith('/tidy')) return await handleTidy(body, env, cors);
       return json({ error: 'Unbekannter Pfad' }, 404, cors);
     } catch (e) {
-      return json({ error: String((e && e.message) || e) }, 502, cors);
+      return json({ error: 'Worker-Fehler: ' + String((e && e.message) || e) }, 502, cors);
     }
   }
 };
@@ -84,12 +95,15 @@ function json(obj, status, cors) {
 
 async function checkUser(auth, env) {
   const tok = auth.replace(/^Bearer\s+/i, '').trim();
-  if (!tok) return null;
-  const r = await fetch(env.SUPABASE_URL.replace(/\/$/, '') + '/auth/v1/user', { headers: { Authorization: 'Bearer ' + tok, apikey: env.SUPABASE_ANON_KEY } });
-  if (!r.ok) return null;
+  if (!tok) return { error: 'Kein Login mitgeschickt, bitte in der App neu anmelden' };
+  let r;
+  try { r = await fetch(env.SUPABASE_URL.trim().replace(/\/$/, '') + '/auth/v1/user', { headers: { Authorization: 'Bearer ' + tok, apikey: env.SUPABASE_ANON_KEY.trim() } }); }
+  catch (e) { return { error: 'Supabase nicht erreichbar, SUPABASE_URL im Worker prüfen' }; }
+  if (r.status === 401 || r.status === 403) return { error: 'Login abgelaufen oder SUPABASE_ANON_KEY im Worker falsch. Erst in der App ab- und wieder anmelden, dann den Key prüfen.' };
+  if (!r.ok) return { error: `Supabase antwortet mit ${r.status}, SUPABASE_URL im Worker prüfen` };
   const u = await r.json();
-  if (env.OWNER_EMAIL && String(u.email || '').toLowerCase() !== String(env.OWNER_EMAIL).toLowerCase()) return null;
-  return u;
+  if (env.OWNER_EMAIL && String(u.email || '').toLowerCase() !== String(env.OWNER_EMAIL).trim().toLowerCase()) return { error: `Angemeldet als ${u.email}, im Worker steht bei OWNER_EMAIL aber eine andere Adresse` };
+  return { user: u };
 }
 
 function headers(env) {
@@ -104,6 +118,8 @@ function buildMessages(body) {
     const source = d.data ? { type: 'base64', media_type: 'application/pdf', data: String(d.data) } : httpsUrl(d.url) ? { type: 'url', url: d.url } : null;
     return source ? { type: 'document', source, title: String(d.title || 'Dokument').slice(0, 200) } : null;
   }).filter(Boolean);
+  // Zwei Cache-Marken: Dokumente bleiben im Zwischenspeicher, auch wenn sich der Kontext ändert.
+  if (docs.length) docs[docs.length - 1].cache_control = { type: 'ephemeral' };
   const ctx = { type: 'text', text: 'KONTEXT ZUM FALL\n' + String(body.context || '').slice(0, 60000), cache_control: { type: 'ephemeral' } };
   const msgs = [];
   for (const m of (Array.isArray(body.messages) ? body.messages : [])) {
@@ -164,6 +180,17 @@ async function handleManuals(body, env, cors) {
   const data = pickJson(textOf(res));
   const list = data && Array.isArray(data.candidates) ? data.candidates.filter(c => httpsUrl(c.url)).slice(0, 6) : [];
   return json({ candidates: list }, 200, cors);
+}
+
+async function handleTidy(body, env, cors) {
+  const entries = (Array.isArray(body.entries) ? body.entries : []).slice(0, 80).map(e => ({ id: String(e.id), title: String(e.title || '').slice(0, 300), topic: String(e.topic || ''), body: String(e.body || '').slice(0, 3000), source: String(e.source || '').slice(0, 600), verified: !!e.verified }));
+  if (entries.length < 2) return json({ merges: [] }, 200, cors);
+  const q = `Jukebox: ${String(body.brand || '')} ${String(body.model || '')}\n\nEinträge:\n${JSON.stringify(entries)}`;
+  const res = await call(env, { model: model(env, false), max_tokens: 4000, system: SYSTEM_TIDY, messages: [{ role: 'user', content: [{ type: 'text', text: q }] }] });
+  const data = pickJson(textOf(res));
+  const ids = new Set(entries.map(e => e.id)), ver = Object.fromEntries(entries.map(e => [e.id, e.verified]));
+  const merges = (data && Array.isArray(data.merges) ? data.merges : []).filter(m => Array.isArray(m.ids) && m.ids.length >= 2 && m.ids.every(i => ids.has(String(i))) && new Set(m.ids.map(i => ver[String(i)])).size === 1 && m.title && m.body);
+  return json({ merges }, 200, cors);
 }
 
 async function handleFetch(body, env, cors) {

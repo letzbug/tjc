@@ -1,3 +1,3 @@
-Vorname;Nachname;Firma;Straße;PLZ;Ort;Telefon;E-Mail;Notiz;Marke;Modell;Seriennummer
-Marc;Muster;Café Beispiel;Grand-Rue 1;L-9240;Diekirch;+352 691 000 000;marc@example.lu;Box steht im Gastraum;Seeburg;LS2;
-Anne;Beispiel;;Rue de la Gare 5;L-7535;Mersch;;anne@example.lu;;;;
+Vorname;Nachname;Firma;Straße;PLZ;Ort;Telefon;E-Mail;Notiz;Marke;Modell;Seriennummer;Baujahr
+Marc;Muster;Café Beispiel;Grand-Rue 1;L-9240;Diekirch;+352 691 000 000;marc@example.lu;Box steht im Gastraum;Seeburg;LS2;;1967
+Anne;Beispiel;;Rue de la Gare 5;L-7535;Mersch;;anne@example.lu;;;;;

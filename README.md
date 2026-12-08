@@ -87,6 +87,27 @@ Unter **Kunden → CSV-Import** (oder unten über „Daten und Sicherung“).
 
 Wenn du Dateien änderst, kommen sie beim nächsten Öffnen mit Internet automatisch aufs iPhone. Bei größeren Änderungen in `sw.js` die Zeile `VERSION` hochzählen (Stufe 2 steht schon auf `tormat-v2`), dann wird der alte Zwischenspeicher aufgeräumt.
 
+## Update 3: Baujahr, Dubletten, Wiki-Ordnung
+
+Deine Daten bleiben, wie sie sind. Die Datenbank bekommt nur ein neues Feld dazu.
+
+1. **Supabase:** SQL Editor öffnen, den Inhalt von `supabase/update3.sql` einfügen und auf Run klicken. Das legt das Feld für das Baujahr an. Das Skript kannst du gefahrlos mehrmals ausführen.
+2. **Cloudflare:** Im Worker auf Edit code klicken, den Inhalt durch `worker/worker.js` ersetzen und auf Deploy klicken. Neu sind „Wiki aufräumen“ und ein besserer Zwischenspeicher für Handbücher.
+3. **GitHub:** Die Dateien aus dem Update-Ordner hochladen und die alten ersetzen. `js/config.js` ist nicht dabei, deine Zugangsdaten bleiben also unberührt.
+4. **App neu laden.** Unten im Status sollte keine Warnung zum Baujahr stehen.
+5. **Baujahr aus den Modellnamen holen:** Daten und Sicherung → „Baujahr aus Modellnamen“ → Vorschau. Zuerst eine Sicherung herunterladen. Danach kannst du jede Zeile einzeln abwählen und anschließend übernehmen. Wiki-Einträge und Dokumente ziehen in den neuen Ordner mit.
+
+Falls du Schritt 1 vergisst, geht nichts verloren. Ein neues Baujahr bleibt dann im Modellnamen stehen, bis das Feld existiert.
+
+**Was neu ist:**
+- Eigenes Feld für das Baujahr. Es erscheint überall hinter dem Modell, zum Beispiel „Seeburg LS2 · 1967“. Unter Boxen lässt sich nach Baujahr sortieren.
+- Beim CSV-Import werden doppelte Kunden erkannt, über E-Mail, Telefon, Name mit Ort oder Firma mit Ort. Du wählst „Überspringen“ oder „Nur leere Felder ergänzen“. Bestehende Werte werden nie überschrieben. Eine Spalte „Baujahr“ wird erkannt.
+- Daten und Sicherung zeigt den belegten Speicher an. Ab 70 % kommt eine Warnung.
+- Recherche speichert sofort als „ungeprüft“. „An der Box bestätigt“ macht einen Eintrag zu „geprüft“.
+- Ab 5 Einträgen ordnet sich das Wiki eines Modells nach Thema, mit geprüften Einträgen zuerst. Ab 6 Einträgen gibt es eine Suche.
+- Bei mehr als 8 Wiki-Einträgen bekommt Claude die 8 passendsten vollständig, von den übrigen nur die Titel. Das spart Tokens.
+- „Aufräumen“: Claude schlägt vor, welche Einträge zusammengeführt werden können. Du entscheidest bei jedem Vorschlag selbst. Geprüft und ungeprüft werden nie gemischt, und es gibt „Rückgängig“.
+
 ## Stufe 2: Claude in der Werkstatt
 
 Was dazukommt:
