@@ -7,8 +7,8 @@
 // Den "service_role" bzw. "secret" Key NIEMALS hier eintragen: diese Datei ist öffentlich.
 
 window.TORMAT_CONFIG = {
-  supabaseUrl: '',        // z. B. 'https://abcdefghijkl.supabase.co'
-  supabaseAnonKey: '',    // der lange anon/publishable Key
+  supabaseUrl: 'https://gtjpbozffrbwqrhfeisv.supabase.co',        // z. B. 'https://abcdefghijkl.supabase.co'
+  supabaseAnonKey: 'sb_publishable_HdLsZItWdQnYwnqrFmh95w_JEJJvwZp',    // der lange anon/publishable Key
 
   company: 'The Jukebox Cave',
   signature: 'Frank',
